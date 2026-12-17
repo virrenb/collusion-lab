@@ -1,0 +1,10 @@
+[project]
+name = "collusion-lab"
+version = "0.1.0"
+description = "Fast, reproducible simulations of algorithmic pricing collusion"
+requires-python = ">=3.13,<3.14"
+dependencies = ["numpy", "numba", "scipy", "matplotlib", "pandas"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

@@ -24,27 +24,30 @@ import numpy as np
 from scipy.special import wrightomega
 
 
+def _check_one_per_firm(values, n_firms, name):
+    # Without this, NumPy would silently stretch one value to all firms.
+    shape = np.shape(values)
+    if not shape or shape[-1] != n_firms:
+        raise ValueError(f"need one {name} per firm on the last axis")
+
+
 def demand(prices, a, a0, mu):
     """Return each firm's market share under logit demand.
 
     prices: one price per firm on the last axis. Extra axes in front are
         allowed, e.g. (periods, n_firms) for a whole price history.
     a: product quality, one entry per firm
-    a0: quality of the outside option
-    mu: how much buyers prefer one product over another
-
-    a0 and mu are single numbers. To change them every period, give them shape
-    (periods, 1), so each value lines up with one row of prices.
+    a0: quality of the outside option, a single number
+    mu: how much buyers prefer one product over another, a single number
     """
     prices = np.asarray(prices, dtype=float)
     a = np.asarray(a, dtype=float)
-    a0 = np.asarray(a0, dtype=float)
-    mu = np.asarray(mu, dtype=float)
-    # NumPy would silently match a plain list of values to firms, not periods.
-    for value in (a0, mu):
-        if value.ndim > 0 and value.shape[-1] != 1:
-            raise ValueError("a0 and mu must be single numbers or have shape (periods, 1)")
-    if not np.all(mu > 0):
+    if a.ndim == 0:
+        raise ValueError("a needs one entry per firm")
+    _check_one_per_firm(prices, a.shape[-1], "price")
+    if np.ndim(a0) != 0 or np.ndim(mu) != 0:
+        raise ValueError("a0 and mu must be single numbers")
+    if not mu > 0:  # written this way so that NaN is rejected too
         raise ValueError("mu must be positive")
     utilities = (a - prices) / mu
     outside = a0 / mu
@@ -61,7 +64,9 @@ def profits(prices, costs, a, a0, mu):
     """Return each firm's profit: (price - cost) * market share."""
     prices = np.asarray(prices, dtype=float)
     costs = np.asarray(costs, dtype=float)
-    return (prices - costs) * demand(prices, a, a0, mu)
+    shares = demand(prices, a, a0, mu)  # this also checks the prices
+    _check_one_per_firm(costs, shares.shape[-1], "cost")
+    return (prices - costs) * shares
 
 
 def _best_markup(own_values, other_utilities):
@@ -82,11 +87,14 @@ def _best_markup(own_values, other_utilities):
     return 1 + wrightomega(x)
 
 
-@dataclass
+@dataclass(frozen=True, eq=False)
 class LogitMarket:
     """A market with fixed parameters, so they aren't passed around every time.
 
     a, costs: one entry per firm
+
+    Parameters can't be changed later, because that would skip the checks
+    below. Create a new market instead.
     """
 
     a: np.ndarray
@@ -95,10 +103,13 @@ class LogitMarket:
     mu: float
 
     def __post_init__(self):
-        # np.array copies, so later changes to the caller's arrays can't
-        # change this market.
-        self.a = np.array(self.a, dtype=float)
-        self.costs = np.array(self.costs, dtype=float)
+        for name in ("a", "costs"):
+            # np.array copies, so later changes to the caller's array can't
+            # change this market.
+            values = np.array(getattr(self, name), dtype=float)
+            values.flags.writeable = False
+            # A frozen dataclass blocks self.a = ..., even in here.
+            object.__setattr__(self, name, values)
         if self.a.ndim != 1 or self.a.size == 0 or self.a.shape != self.costs.shape:
             raise ValueError("a and costs need one entry per firm")
         if np.ndim(self.a0) != 0 or np.ndim(self.mu) != 0:
@@ -107,6 +118,14 @@ class LogitMarket:
             raise ValueError("a, costs, a0 and mu must be finite")
         if self.mu <= 0:
             raise ValueError("mu must be positive")
+        # float() also copies: a0 or mu could be a NumPy array holding one number.
+        object.__setattr__(self, "a0", float(self.a0))
+        object.__setattr__(self, "mu", float(self.mu))
+
+    def __reduce__(self):
+        # Copying and pickling call this. NumPy forgets that an array is
+        # read-only when it is copied, so build the copy as a new market.
+        return type(self), (self.a, self.costs, self.a0, self.mu)
 
     @classmethod
     def symmetric(cls, n_firms, a=2.0, cost=1.0, a0=0.0, mu=0.25):
@@ -117,19 +136,35 @@ class LogitMarket:
     def n_firms(self):
         return len(self.a)
 
-    def _check_prices(self, prices):
-        # Without this, NumPy would silently stretch one price to all firms.
-        shape = np.shape(prices)
-        if not shape or shape[-1] != self.n_firms:
-            raise ValueError("prices needs one price per firm on its last axis")
+    def __eq__(self, other):
+        # The version a dataclass writes for you can't compare arrays.
+        if not isinstance(other, LogitMarket):
+            return NotImplemented
+        return (
+            np.array_equal(self.a, other.a)
+            and np.array_equal(self.costs, other.costs)
+            and self.a0 == other.a0
+            and self.mu == other.mu
+        )
 
     def demand(self, prices):
-        self._check_prices(prices)
         return demand(prices, self.a, self.a0, self.mu)
 
     def profits(self, prices):
-        self._check_prices(prices)
         return profits(prices, self.costs, self.a, self.a0, self.mu)
+
+    def consumer_surplus(self, prices):
+        """Return the average benefit per buyer, in the same units as prices.
+
+            surplus = mu * log(sum_j exp((a_j - p_j)/mu) + exp(a0/mu))
+
+        Only differences mean something: the surplus at Nash prices minus the
+        surplus at the actual prices is what higher prices cost each buyer.
+        """
+        prices = np.asarray(prices, dtype=float)
+        _check_one_per_firm(prices, self.n_firms, "price")
+        products = np.logaddexp.reduce((self.a - prices) / self.mu, axis=-1)
+        return self.mu * np.logaddexp(products, self.a0 / self.mu)
 
     def nash_prices(self):
         """Competitive benchmark: the Bertrand-Nash equilibrium prices.

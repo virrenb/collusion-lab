@@ -1,9 +1,9 @@
 [project]
 name = "collusion-lab"
 version = "0.1.0"
-description = "Fast, reproducible simulations of algorithmic pricing collusion"
+description = "Logit pricing market with competitive and cartel benchmarks, for studying algorithmic collusion"
 requires-python = ">=3.13,<3.14"
-dependencies = ["numpy", "numba", "scipy", "matplotlib", "pandas"]
+dependencies = ["numpy", "scipy"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

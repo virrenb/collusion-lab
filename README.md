@@ -1,10 +1,10 @@
 # collusion-lab
 
-A Python toolkit for studying how pricing algorithms can end up charging more than competitive prices.
+When a test says that pricing algorithms are colluding, how often is it wrong?
 
-It models firms that sell competing products and computes two reference points: the prices they would charge when competing (Nash) and the prices a cartel would set. The profit gain index then shows where any set of prices falls between the two.
+This Python toolkit is being built to answer that. The plan is to run published collusion tests on pricing agents whose behaviour is known in advance, and to report each test's false alarms and misses.
 
-**Status:** early development. The market model, both price benchmarks and the profit gain index work. Learning agents are not included yet.
+**Status:** early development. The market model, its benchmarks and the outcome measures work. The pricing agents and the collusion tests are not included yet.
 
 ## Installation
 
@@ -34,6 +34,20 @@ print(market.monopoly_prices())  # [1.92498092 1.92498092]
 # One row per period, one column per firm
 price_history = [[1.5, 1.5], [1.7, 1.7], [1.9, 1.9]]
 print(profit_gain(market, price_history))  # [0.09801181 0.70932724 0.99605279]
+```
+
+Higher prices also affect buyers and individual firms:
+
+```python
+from collusion_lab.metrics import profit_change
+
+nash, cartel = market.nash_prices(), market.monopoly_prices()
+
+# What cartel prices cost each potential buyer, in price units
+print(market.consumer_surplus(nash) - market.consumer_surplus(cartel))  # 0.38801966340715904
+
+# Each firm's profit compared with Nash: here the first firm loses
+print(profit_change(market, [1.925, 1.6]))  # [-0.05195062  0.18401072]
 ```
 
 Firms can also differ in quality and cost:
@@ -67,7 +81,8 @@ where each profit is the average per firm. It is 0 at Nash prices and 1 at carte
 
 ## Limitations
 
-- A high profit gain does not prove collusion. Limited capacity or outdated cost data can raise it too.
+- This is a controlled test environment, not a forecast of real market prices.
+- A high profit gain does not prove collusion. Two firms choosing at random from the price grid of Calvano et al. (2020) already average about 0.50 (den Boer et al., 2022).
 - Each firm sells one product and has unlimited capacity.
 - `profit_gain` raises a `ValueError` when Nash and cartel profits are almost equal, because the index would be rounding noise.
 
@@ -77,22 +92,34 @@ where each profit is the average per firm. It is 0 at Nash prices and 1 at carte
 pytest
 ```
 
-The tests compare the Nash solver with the market shares published in Table 4 of Calvano et al. (2020), and check both solvers against numerical optimization.
+The tests check both solvers against numerical optimization and compare results with numbers printed in Calvano et al. (2020), Johnson et al. (2021) and den Boer et al. (2022).
 
 ## Roadmap
 
 - [x] Logit market with Nash and cartel benchmarks
-- [x] Profit gain index
+- [x] Profit gain, profit change per firm and consumer surplus
 - [ ] Q-learning agents and a replication of Calvano et al. (2020)
-- [ ] Faster simulation with Numba and parallel runs
-- [ ] Test of how rivals respond when one firm changes its price
-- [ ] Parameter sweeps and an interactive demo
+- [ ] One interface for plugging in other agents
+- [ ] Published collusion tests: price level, forced price cuts and rises, new opponents
+- [ ] False-alarm and miss rates on agents with known behaviour
+
+## How this was built
+
+Built with AI assistance for code, tests and research.
 
 ## Related projects
 
-- [otawfik/collusion-lab](https://github.com/otawfik/collusion-lab), a separate project with the same name: a replication of Calvano et al. (2020) with several extensions
+- [otawfik/collusion-lab](https://github.com/otawfik/collusion-lab), a separate project with the same name: a replication of Calvano et al. (2020) with extensions, including a price-based detector and how often it wrongly flags competitive firms
 - [kmfrick/price_simulator](https://github.com/kmfrick/price_simulator): a simulator for pricing algorithms
 
-## Reference
+## References
 
-Calvano, E., Calzolari, G., Denicolò, V., & Pastorello, S. (2020). Artificial Intelligence, Algorithmic Pricing, and Collusion. *American Economic Review*, 110(10), 3267–3297. https://doi.org/10.1257/aer.20190623
+- Calvano, E., Calzolari, G., Denicolò, V., & Pastorello, S. (2020). Artificial Intelligence, Algorithmic Pricing, and Collusion. *American Economic Review*, 110(10), 3267–3297. https://doi.org/10.1257/aer.20190623
+- den Boer, A. V., Meylahn, J. M., & Schinkel, M. P. (2022). Artificial Collusion: Examining Supracompetitive Pricing by Q-learning Algorithms. Tinbergen Institute Discussion Paper 2022-067. https://papers.tinbergen.nl/22067.pdf
+- Johnson, J. P., Rhodes, A., & Wildenbeest, M. (2021). Platform Design When Sellers Use Pricing Algorithms. TSE Working Paper 1146, July 2021 version. Later published in *Econometrica*, 91(5), 1841–1879 (2023). https://doi.org/10.3982/ECTA19978
+
+Related work on testing for algorithmic collusion:
+
+- Lopes de Moraes, K., & De-Losso, R. (2026). Algorithmic Collusion Without Deterrence. https://arxiv.org/abs/2610.21867
+- Tran, H., & Yu, H. (2026). Is Anyone Enforcing the Cartel? https://arxiv.org/abs/2610.28787
+- Tailor, O. (2025). Audit the Whisper: Detecting Steganographic Collusion in Multi-Agent LLMs. https://arxiv.org/abs/2510.04303

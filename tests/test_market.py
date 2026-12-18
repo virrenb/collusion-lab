@@ -1,3 +1,5 @@
+import copy
+import pickle
 from itertools import count
 
 import numpy as np
@@ -6,6 +8,7 @@ from scipy.optimize import minimize, minimize_scalar
 
 from collusion_lab import market as market_module
 from collusion_lab.market import LogitMarket, demand, profits
+from reference_solver import solve
 
 # Calvano et al. (2020) baseline: 2 firms, a=2, cost=1, a0=0, mu=0.25.
 # These are the benchmark prices implied by those baseline parameters.
@@ -78,17 +81,12 @@ def test_demand_does_not_overflow_when_outside_option_is_best():
     assert shares == pytest.approx([0.0, 0.0])
 
 
-def test_a0_and_mu_can_change_per_period_as_a_column():
-    history, a = [[1.4, 1.5], [1.5, 1.6]], [2.0, 2.3]
-    a0, mu = np.array([0.0, 1.0]), np.array([0.2, 0.4])
-    expected = [demand(history[t], a, a0[t], mu[t]) for t in range(2)]
-    assert demand(history, a, a0[:, None], mu[:, None]) == pytest.approx(np.array(expected))
-
-
-@pytest.mark.parametrize("a0, mu", [([0.0, 1.0], 0.25), (0.0, [0.2, 0.4])])
-def test_flat_list_of_a0_or_mu_is_rejected(a0, mu):
-    # With 2 periods and 2 firms, NumPy would match the values to firms.
-    with pytest.raises(ValueError, match="periods, 1"):
+@pytest.mark.parametrize("a0, mu", [
+    ([0.0, 1.0], 0.25), (0.0, [0.2, 0.4]), ([[0.0], [1.0]], 0.25), (0.0, [[0.2], [0.4]]),
+])
+def test_demand_accepts_only_single_numbers_for_a0_and_mu(a0, mu):
+    # With 2 periods and 2 firms, NumPy could match a list to firms by mistake.
+    with pytest.raises(ValueError, match="single numbers"):
         demand([[1.4, 1.5], [1.5, 1.6]], [2.0, 2.0], a0, mu)
 
 
@@ -174,9 +172,116 @@ def test_symmetric_passes_every_parameter_on():
     assert (market.a0, market.mu) == (1.0, 0.5)
 
 
+@pytest.mark.parametrize("name", ["a", "costs", "a0", "mu"])
+def test_market_parameters_cannot_be_replaced(name):
+    # Otherwise mu could be set to a negative number after the checks have run.
+    with pytest.raises(AttributeError):
+        setattr(LogitMarket.symmetric(2), name, -0.25)
+
+
+@pytest.mark.parametrize("name", ["a", "costs"])
+def test_market_arrays_cannot_be_edited(name):
+    with pytest.raises(ValueError, match="read-only"):
+        getattr(LogitMarket.symmetric(2), name)[0] = np.nan
+
+
+def test_changing_a_number_passed_as_an_array_does_not_change_the_market():
+    a0, mu = np.array(0.0), np.array(0.25)
+    market = LogitMarket([2.0, 2.0], [1.0, 1.0], a0, mu)
+    a0[()], mu[()] = 5.0, -1.0
+    assert (market.a0, market.mu) == (0.0, 0.25)
+
+
+@pytest.mark.parametrize("make_copy", [
+    copy.copy, copy.deepcopy, lambda market: pickle.loads(pickle.dumps(market)),
+])
+def test_copied_markets_are_equal_and_still_read_only(make_copy):
+    market = LogitMarket([2.0, 2.3], [1.0, 1.1], 0.4, 0.25)
+    copied = make_copy(market)
+    assert copied == market
+    with pytest.raises(ValueError, match="read-only"):
+        copied.a[0] = np.nan
+    with pytest.raises(ValueError, match="read-only"):
+        copied.costs[0] = np.nan
+
+
+def test_equal_markets_compare_equal():
+    assert LogitMarket([2.0, 2.3], [1.0, 1.1], 0.0, 0.25) == LogitMarket([2.0, 2.3], [1.0, 1.1], 0.0, 0.25)
+
+
+@pytest.mark.parametrize("other", [
+    LogitMarket([2.0, 2.4], [1.0, 1.1], 0.0, 0.25),
+    LogitMarket([2.0, 2.3], [1.0, 1.2], 0.0, 0.25),
+    LogitMarket([2.0, 2.3], [1.0, 1.1], 0.1, 0.25),
+    LogitMarket([2.0, 2.3], [1.0, 1.1], 0.0, 0.26),
+    LogitMarket([2.0, 2.3, 2.3], [1.0, 1.1, 1.1], 0.0, 0.25),
+    "not a market",
+])
+def test_different_markets_compare_unequal(other):
+    assert LogitMarket([2.0, 2.3], [1.0, 1.1], 0.0, 0.25) != other
+
+
+# ---------- wrong number of prices or costs ----------
+
+@pytest.mark.parametrize("prices", [1.5, [1.5], [[1.5], [1.6]], [1.5, 1.5, 1.5]])
+def test_demand_function_rejects_wrong_number_of_prices(prices):
+    with pytest.raises(ValueError, match="one price per firm"):
+        demand(prices, a=[2.0, 2.0], a0=0.0, mu=0.25)
+
+
+def test_demand_function_rejects_a_single_number_for_quality():
+    with pytest.raises(ValueError, match="a needs one entry per firm"):
+        demand([1.5, 1.5], a=2.0, a0=0.0, mu=0.25)
+
+
+@pytest.mark.parametrize("costs", [1.0, [1.0], [1.0, 1.0, 1.0]])
+def test_profits_function_rejects_wrong_number_of_costs(costs):
+    with pytest.raises(ValueError, match="one cost per firm"):
+        profits([1.5, 1.5], costs, a=[2.0, 2.0], a0=0.0, mu=0.25)
+
+
+# ---------- consumer surplus ----------
+
+def test_surplus_matches_formula_by_hand():
+    # One firm, mu = 1: surplus = ln(e^(2-1) + e^0) = ln(e + 1)
+    market = LogitMarket(a=[2.0], costs=[1.0], a0=0.0, mu=1.0)
+    assert market.consumer_surplus([1.0]) == pytest.approx(np.log(np.e + 1))
+
+
+def test_raising_a_price_costs_buyers_the_quantity_they_buy():
+    """Economic theory: the slope of surplus in a firm's price is minus its share."""
+    market = LogitMarket(a=[2.0, 2.3, 1.8], costs=[1.0, 1.1, 0.9], a0=0.4, mu=0.25)
+    prices, step = np.array([1.4, 1.7, 1.3]), 1e-6
+    for i in range(3):
+        bump = step * np.eye(3)[i]
+        slope = (market.consumer_surplus(prices + bump)
+                 - market.consumer_surplus(prices - bump)) / (2 * step)
+        assert slope == pytest.approx(-market.demand(prices)[i], abs=1e-8)
+
+
+def test_surplus_handles_a_price_history():
+    market = LogitMarket(a=[2.0, 2.3], costs=[1.0, 1.1], a0=0.4, mu=0.25)
+    history = np.random.default_rng(0).uniform(1.0, 2.5, size=(4, 5, 2))
+    surplus = market.consumer_surplus(history)
+    assert surplus.shape == (4, 5)
+    for index in np.ndindex(4, 5):
+        assert surplus[index] == pytest.approx(market.consumer_surplus(history[index]))
+
+
+def test_surplus_does_not_overflow_with_tiny_mu():
+    # With almost no differentiation, buyers just take the best deal: 2 - 1.2.
+    market = LogitMarket.symmetric(2, mu=1e-4)
+    assert market.consumer_surplus([1.2, 1.5]) == pytest.approx(0.8)
+
+
+def test_surplus_rejects_wrong_number_of_prices():
+    with pytest.raises(ValueError, match="one price per firm"):
+        LogitMarket.symmetric(2).consumer_surplus([1.5])
+
+
 # ---------- hard markets for both solvers ----------
 
-# Correct answers come from a separate 60-digit bisection solver.
+# Correct answers come from tests/reference_solver.py, a separate 60-digit solver.
 # Each row: a, costs, a0, mu, Nash prices, cartel markup.
 SOLVER_CASES = [
     # Outside option with a0 != 0.
@@ -204,6 +309,9 @@ SOLVER_CASES = [
 @pytest.mark.parametrize("a, costs, a0, mu, nash, cartel_markup", SOLVER_CASES)
 def test_solvers_match_high_precision_answers(a, costs, a0, mu, nash, cartel_markup):
     market = LogitMarket(a, costs, a0, mu)
+    reference_nash, reference_cartel = solve(a, costs, a0, mu)
+    assert reference_nash == pytest.approx(nash, rel=1e-8)
+    assert reference_cartel == pytest.approx(market.costs + cartel_markup, rel=1e-8)
     assert market.nash_prices() == pytest.approx(nash, rel=1e-8)
     assert market.monopoly_prices() == pytest.approx(market.costs + cartel_markup, rel=1e-8)
 

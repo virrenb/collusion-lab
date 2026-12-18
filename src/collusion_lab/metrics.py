@@ -26,3 +26,14 @@ def profit_gain(market, prices):
     if not cartel_profit - nash_profit > 1e-9 * nash_profit:
         raise ValueError("Nash and cartel profits are too close to measure a profit gain")
     return (profit - nash_profit) / (cartel_profit - nash_profit)
+
+
+def profit_change(market, prices):
+    """Return how much more each firm earns than at Nash prices.
+
+    profit_gain averages over firms, so it can be positive while one of them
+    earns less than it would by competing. This shows every firm separately.
+
+    prices: one price per firm on the last axis, as in profit_gain.
+    """
+    return market.profits(prices) - market.profits(market.nash_prices())

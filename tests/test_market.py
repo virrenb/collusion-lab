@@ -1,11 +1,14 @@
+from itertools import count
+
 import numpy as np
 import pytest
 from scipy.optimize import minimize, minimize_scalar
 
+from collusion_lab import market as market_module
 from collusion_lab.market import LogitMarket, demand, profits
 
 # Calvano et al. (2020) baseline: 2 firms, a=2, cost=1, a0=0, mu=0.25.
-# Their paper reports Nash price ~1.473 and monopoly price ~1.925.
+# These are the benchmark prices implied by those baseline parameters.
 CALVANO_NASH_PRICE = 1.4729
 CALVANO_MONOPOLY_PRICE = 1.9249
 
@@ -51,6 +54,50 @@ def test_demand_does_not_overflow_with_tiny_mu():
     assert shares.sum() <= 1.0
 
 
+def test_demand_handles_many_price_sets_at_once():
+    a = [2.0, 2.3, 1.8]
+    price_sets = np.array([[1.2, 1.7, 2.1], [1.5, 1.5, 1.5]])
+    expected = [demand(p, a, a0=0.0, mu=0.25) for p in price_sets]
+    assert demand(price_sets, a, a0=0.0, mu=0.25) == pytest.approx(np.array(expected))
+
+
+def test_each_row_of_a_price_history_is_scaled_on_its_own():
+    """One huge utility must not push the other rows' shares to 0/0.
+
+    In row 2 both products and the outside option are equally attractive, so
+    each gets 1/3.
+    """
+    shares = demand([[1.0, 1.0], [2.0, 2.0]], a=[2.0, 2.0], a0=0.0, mu=1e-3)
+    assert shares == pytest.approx(np.array([[1 / 2, 1 / 2], [1 / 3, 1 / 3]]))
+
+
+def test_demand_does_not_overflow_when_outside_option_is_best():
+    # Utilities are 0, 0 and 1000, so nobody buys.
+    with np.errstate(over="raise"):
+        shares = demand([2.0, 2.0], a=[2.0, 2.0], a0=1.0, mu=1e-3)
+    assert shares == pytest.approx([0.0, 0.0])
+
+
+def test_a0_and_mu_can_change_per_period_as_a_column():
+    history, a = [[1.4, 1.5], [1.5, 1.6]], [2.0, 2.3]
+    a0, mu = np.array([0.0, 1.0]), np.array([0.2, 0.4])
+    expected = [demand(history[t], a, a0[t], mu[t]) for t in range(2)]
+    assert demand(history, a, a0[:, None], mu[:, None]) == pytest.approx(np.array(expected))
+
+
+@pytest.mark.parametrize("a0, mu", [([0.0, 1.0], 0.25), (0.0, [0.2, 0.4])])
+def test_flat_list_of_a0_or_mu_is_rejected(a0, mu):
+    # With 2 periods and 2 firms, NumPy would match the values to firms.
+    with pytest.raises(ValueError, match="periods, 1"):
+        demand([[1.4, 1.5], [1.5, 1.6]], [2.0, 2.0], a0, mu)
+
+
+@pytest.mark.parametrize("mu", [0.0, -0.25, np.nan])
+def test_demand_rejects_bad_mu(mu):
+    with pytest.raises(ValueError, match="mu must be positive"):
+        demand([1.5, 1.5], [2.0, 2.0], 0.0, mu)
+
+
 # ---------- profits ----------
 
 def test_profit_is_markup_times_share():
@@ -76,11 +123,130 @@ def test_nonpositive_mu_is_rejected():
         LogitMarket.symmetric(2, mu=0.0)
 
 
+@pytest.mark.parametrize("bad", [
+    {"a": [2.0, np.nan]},
+    {"a": [2.0, np.inf]},
+    {"costs": [1.0, np.nan]},
+    {"a0": np.nan},
+    {"a0": -np.inf},
+    {"mu": np.nan},
+    {"mu": np.inf},
+    {"a0": [0.0, 1.0]},
+    {"mu": [0.2, 0.4]},
+    {"a": [[2.0, 2.0]], "costs": [[1.0, 1.0]]},  # 2-D
+    {"a": 2.0, "costs": 1.0},                    # not a list
+    {"a": [], "costs": []},                      # no firms
+])
+def test_bad_market_parameters_are_rejected(bad):
+    good = {"a": [2.0, 2.0], "costs": [1.0, 1.0], "a0": 0.0, "mu": 0.25}
+    with pytest.raises(ValueError):
+        LogitMarket(**(good | bad))
+
+
+def test_changing_the_input_arrays_later_does_not_change_the_market():
+    a, costs = np.array([2.0, 2.0]), np.array([1.0, 1.0])
+    market = LogitMarket(a, costs, a0=0.0, mu=0.25)
+    a[0] = costs[0] = 99.0
+    assert market.a.tolist() == [2.0, 2.0]
+    assert market.costs.tolist() == [1.0, 1.0]
+
+
+@pytest.mark.parametrize("prices", [1.5, [1.5], [1.5, 1.5, 1.5], [[1.5], [1.6]]])
+def test_market_rejects_wrong_number_of_prices(prices):
+    market = LogitMarket.symmetric(2)
+    with pytest.raises(ValueError, match="one price per firm"):
+        market.demand(prices)
+    with pytest.raises(ValueError, match="one price per firm"):
+        market.profits(prices)
+
+
+def test_market_methods_use_the_market_parameters():
+    a, costs, prices = [2.0, 2.3], [1.0, 1.1], [1.5, 1.7]
+    market = LogitMarket(a, costs, a0=1.0, mu=0.4)
+    assert market.demand(prices) == pytest.approx(demand(prices, a, 1.0, 0.4))
+    assert market.profits(prices) == pytest.approx(profits(prices, costs, a, 1.0, 0.4))
+
+
+def test_symmetric_passes_every_parameter_on():
+    market = LogitMarket.symmetric(3, a=5.0, cost=2.0, a0=1.0, mu=0.5)
+    assert market.a.tolist() == [5.0] * 3
+    assert market.costs.tolist() == [2.0] * 3
+    assert (market.a0, market.mu) == (1.0, 0.5)
+
+
+# ---------- hard markets for both solvers ----------
+
+# Correct answers come from a separate 60-digit bisection solver.
+# Each row: a, costs, a0, mu, Nash prices, cartel markup.
+SOLVER_CASES = [
+    # Outside option with a0 != 0.
+    ([2.0, 2.3, 1.8], [1.0, 1.1, 0.9], 1.0, 0.25,
+     [1.293327122, 1.442488384, 1.179250772], 0.426712655),
+    # One firm is much better than the others.
+    ([7.0, 2.0], [1.0, 1.0], 0.0, 0.25, [5.540316848, 1.263799365], 5.251016131),
+    ([2.1, 2.4, 7.6], [1.0, 1.0, 1.0], 0.0, 0.25,
+     [1.253181652, 1.260555149, 5.672751481], 5.823902549),
+    ([18.0, 40.0], [15.0, 15.0], 0.0, 1.0, [16.045871444, 34.970479601], 21.957503267),
+    ([275.0, 200.0], [100.0, 100.0], 0.0, 3.0, [168.869446668, 103.136633909], 163.069021545),
+    # A firm nobody wants settles at once, while the other two still move.
+    ([-20.0, 2.0, 2.3], [1.0, 1.0, 1.0], 0.0, 0.25,
+     [1.25, 1.404557527, 1.599036994], 1.069126281),
+    # Small mu: almost everyone buys, so 1 - total share rounds to about 0.
+    ([2.0, 4.0], [1.0, 1.0], 0.0, 0.08, [1.083643532, 2.836517730], 2.720271178),
+    ([1.05, 2.3], [1.0, 1.0], 0.0, 0.05, [1.051135490, 2.113062839], 1.145646171),
+    ([2.8, 3.0], [1.0, 1.0], 0.0, 0.04, [1.050265500, 1.195861871], 1.847828524),
+    ([2.0, 2.1], [1.0, 1.0], 0.0, 0.026, [1.034507325, 1.105460933], 1.006178952),
+    ([2.0, 2.1], [1.0, 1.0], 0.0, 0.02, [1.025132750, 1.097930936], 1.021856746),
+    ([2.0, 2.1], [1.0, 1.0], 0.0, 0.005, [1.005290487, 1.091062318], 1.073178638),
+]
+
+
+@pytest.mark.parametrize("a, costs, a0, mu, nash, cartel_markup", SOLVER_CASES)
+def test_solvers_match_high_precision_answers(a, costs, a0, mu, nash, cartel_markup):
+    market = LogitMarket(a, costs, a0, mu)
+    assert market.nash_prices() == pytest.approx(nash, rel=1e-8)
+    assert market.monopoly_prices() == pytest.approx(market.costs + cartel_markup, rel=1e-8)
+
+
+def test_solvers_only_depend_on_quality_differences():
+    """Adding the same amount to every quality, outside option included, changes nothing."""
+    shifted = LogitMarket([1e6 + 2.0] * 2, [1.0, 1.0], a0=1e6, mu=0.25)
+    assert shifted.nash_prices() == pytest.approx([CALVANO_NASH_PRICE] * 2, abs=1e-4)
+    assert shifted.monopoly_prices() == pytest.approx([CALVANO_MONOPOLY_PRICE] * 2, abs=1e-4)
+
+
+def test_nash_solver_raises_if_prices_never_settle(monkeypatch):
+    # Replace the best reply with 1, 2, 3, ... so that prices keep moving.
+    numbers = count(1)
+    monkeypatch.setattr(market_module, "_best_markup", lambda own, others: next(numbers))
+    with pytest.raises(RuntimeError, match="did not converge"):
+        LogitMarket.symmetric(2).nash_prices()
+
+
+def test_single_firm_nash_and_cartel_prices_are_equal():
+    market = LogitMarket([2.0], [1.0], a0=0.0, mu=0.25)
+    assert market.nash_prices() == pytest.approx(market.monopoly_prices())
+
+
 # ---------- Nash (competitive) benchmark ----------
 
 def test_nash_price_matches_calvano_baseline():
     p = LogitMarket.symmetric(2).nash_prices()
     assert p == pytest.approx([CALVANO_NASH_PRICE] * 2, abs=1e-4)
+
+
+@pytest.mark.parametrize("cost_2, share_2", [
+    (1.0, 0.500), (0.875, 0.545), (0.75, 0.588), (0.625, 0.627), (0.5, 0.662), (0.25, 0.722),
+])
+def test_nash_shares_match_calvano_table_4(cost_2, share_2):
+    """Table 4 of Calvano et al. (2020): firm 2's Nash market share when c_1 = 1.
+
+    The paper's shares add up to 1 (identical firms get 0.500 each), so divide
+    by the total share to leave out the outside option.
+    """
+    market = LogitMarket([2.0, 2.0], [1.0, cost_2], a0=0.0, mu=0.25)
+    shares = market.demand(market.nash_prices())
+    assert shares[1] / shares.sum() == pytest.approx(share_2, abs=0.0006)
 
 
 def test_no_firm_gains_by_deviating_from_nash():

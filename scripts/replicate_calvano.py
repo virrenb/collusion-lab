@@ -16,7 +16,8 @@ two independent averages of 1,000 sessions then has a standard error of
 same tolerance is used there, and it is looser if those sessions vary less.
 "Within tolerance" means consistent with the paper to about 0.015, not equal.
 
-Saves one row per session in results/replication.csv.
+Saves one row per session in results/replication.csv. A run with another number
+of sessions gets its own file, such as results/replication-20-sessions.csv.
 """
 
 import argparse
@@ -63,6 +64,11 @@ def run_session(job):
     }
 
 
+def file_name(sessions):
+    """Trial runs get their own file, so they can't overwrite the full results."""
+    return "replication.csv" if sessions == SESSIONS else f"replication-{sessions}-sessions.csv"
+
+
 def main():
     parser = argparse.ArgumentParser(description="Replicate Calvano et al. (2020), table A5.")
     parser.add_argument("--sessions", type=int, default=SESSIONS, help="sessions per experiment")
@@ -75,7 +81,7 @@ def main():
         data = pd.DataFrame(pool.map(run_session, jobs))
     results = Path(__file__).resolve().parents[1] / "results"
     results.mkdir(exist_ok=True)
-    data.to_csv(results / ("replication.csv" if sessions == SESSIONS else f"replication-{sessions}-sessions.csv"), index=False)
+    data.to_csv(results / file_name(sessions), index=False)
 
     print(f"{sessions} sessions per experiment, tolerance {TOLERANCE}")
     if sessions != SESSIONS:

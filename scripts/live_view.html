@@ -153,6 +153,7 @@ function drawLive() {
     svg += line(history.map((h, i) => `${i ? "V" : `M${x(0)},`}${y(priceOf(h.state, firm))}H${x(i + 1)}`).join(""), firm);
   }
   $("live").innerHTML = svg + `<line id="cross" y1="${BOX.top}" y2="${360 - BOX.bottom}" stroke="var(--axis)" visibility="hidden"/>`;
+  showTip(); // the chart moved under the pointer
 
   $("price1").textContent = show(priceOf(state, 0));
   $("price2").textContent = show(priceOf(state, 1));
@@ -185,8 +186,9 @@ function describeUsual() {
 
 function tick(force) {
   const before = state;
-  advance(force);
-  if (force && force.choice === pair.best[force.firm][before]) {
+  const same = force && force.choice === pair.best[force.firm][before];
+  advance(same ? undefined : force); // only a price that changes something is marked
+  if (same) {
     $("status").textContent = `Period ${period}: ${show(DATA.menu[force.choice])} is what firm ${force.firm + 1} would have charged anyway, so nothing changed.`;
   } else if (force) {
     usual = forced ? usual : loopFrom(pair.best, before);
@@ -230,9 +232,11 @@ $("play").onclick = () => run(!timer);
 $("step").onclick = () => { run(false); tick(); };
 $("force").onclick = () => tick({ firm: Number($("firm").value), choice: Number($("price").value) });
 
-$("live").onpointermove = e => {
+let pointerX = null; // where the pointer is on the live chart, if it is there
+function showTip() {
+  if (pointerX === null) return hideTip();
   const box = $("live").getBoundingClientRect(), scale = 900 / box.width;
-  const i = Math.floor(((e.clientX - box.left) * scale - BOX.left) / slot);
+  const i = Math.floor(((pointerX - box.left) * scale - BOX.left) / slot);
   const h = history[i];
   if (!h) return hideTip();
   const x = BOX.left + (i + 0.5) * slot;
@@ -241,9 +245,10 @@ $("live").onpointermove = e => {
   $("tip").textContent = `Period ${h.period}: firm 1 ${show(priceOf(h.state, 0))}, firm 2 ${show(priceOf(h.state, 1))}`;
   $("tip").hidden = false;
   $("tip").style.left = Math.max(0, Math.min(x / scale + 12, box.width - $("tip").offsetWidth)) + "px";
-};
+}
 function hideTip() { $("tip").hidden = true; $("cross").setAttribute("visibility", "hidden"); }
-$("live").onpointerleave = hideTip;
+$("live").onpointermove = e => { pointerX = e.clientX; showTip(); };
+$("live").onpointerleave = () => { pointerX = null; hideTip(); };
 
 load(0);
 run(!matchMedia("(prefers-reduced-motion: reduce)").matches);

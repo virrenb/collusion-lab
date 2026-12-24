@@ -104,7 +104,7 @@ To repeat it (up to an hour or more, using all processor cores):
 python scripts/replicate_calvano.py
 ```
 
-Add `--sessions 20` for a quick trial.
+Add `--sessions 20` for a quick trial, which is saved in a separate file.
 
 ## Model
 

@@ -3,8 +3,8 @@ name = "collusion-lab"
 version = "0.1.0"
 description = "Logit pricing market with competitive and cartel benchmarks, for studying algorithmic collusion"
 requires-python = ">=3.13,<3.14"
-dependencies = ["numpy", "scipy"]
+dependencies = ["numba", "numpy", "scipy"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "scripts"]
 testpaths = ["tests"]

@@ -6,8 +6,10 @@ def profit_gain(market, prices):
 
         gain = (profit - nash_profit) / (cartel_profit - nash_profit)
 
-    using the average profit per firm. 0 means fully competitive, 1 means a
-    perfect cartel, and below 0 means firms earn less than at Nash.
+    using the average profit per firm. 0 means Nash prices, 1 means a perfect
+    cartel, and below 0 means firms earn less than at Nash. Agents that pick
+    from a price grid can be fully competitive without scoring exactly 0,
+    because the grid may not contain the Nash price: see grid_equilibria().
 
     prices: one price per firm on the last axis. Any axes before it are kept,
         so shape (n_firms,) gives a single number and (periods, n_firms)

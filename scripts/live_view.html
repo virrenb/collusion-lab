@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pricing agents, live</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+  --grid: #e7e7e7; --axis: #c2c2c2; --firm-1: #257de0; --firm-2: #f47230;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --firm-1: #338ced; --firm-2: #e76624;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 32px 16px 48px; }
+h1 { font-size: 28px; line-height: 1.2; margin: 0 0 8px; }
+h2 { font-size: 18px; margin: 0; }
+p { margin: 0 0 16px; max-width: 70ch; }
+.note { color: var(--ink-2); font-size: 14px; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin: 16px 0; }
+label { display: grid; gap: 4px; font-size: 14px; color: var(--ink-2); }
+button, select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 8px 12px; min-height: 44px; }
+button { cursor: pointer; }
+button.main { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+:focus-visible { outline: 2px solid var(--firm-1); outline-offset: 2px; }
+section { background: var(--surface); border: 1px solid var(--grid); border-radius: 8px; padding: 16px; margin: 16px 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 20px; font-size: 14px; margin: 8px 0; font-variant-numeric: tabular-nums; }
+.key { display: inline-block; width: 18px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.chart { position: relative; overflow-x: auto; }
+svg { display: block; width: 100%; min-width: 640px; height: auto; } /* scrolls sideways on phones */
+svg text { fill: var(--ink-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+#status { min-height: 3em; margin: 8px 0 0; }
+.tip { position: absolute; top: 8px; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 6px; padding: 6px 10px; font-size: 13px; white-space: nowrap; }
+table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; margin-top: 8px; }
+th, td { text-align: right; padding: 4px 16px 4px 0; border-bottom: 1px solid var(--grid); }
+summary { cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+<h1>Two pricing agents, live</h1>
+<p>Each agent sells a competing product and learned its prices by trial and error. Force one to change its price for a single period and watch how both react.</p>
+<p class="note">Simulated prices, not real stocks or products. Learning is finished, so the agents follow fixed strategies. A reaction to a price cut does not by itself prove collusion.</p>
+
+<div class="row">
+  <label>Trained pair <select id="session"></select></label>
+  <label>Speed <select id="speed"><option value="1000">Slow</option><option value="450" selected>Normal</option><option value="120">Fast</option></select></label>
+  <button id="play" class="main">Pause</button>
+  <button id="step">One period</button>
+</div>
+
+<section>
+  <h2>Prices by period</h2>
+  <div class="legend">
+    <span><i class="key" style="background:var(--firm-1)"></i>Firm 1 <b id="price1"></b></span>
+    <span><i class="key" style="background:var(--firm-2)"></i>Firm 2 <b id="price2"></b></span>
+    <span>Profit gain <b id="gain"></b> <span class="note">(0 = competitive, 1 = cartel)</span></span>
+  </div>
+  <div class="chart"><svg id="live" viewBox="0 0 900 360" role="img" aria-label="Prices of both firms in recent periods. The table below has the same numbers."></svg><div id="tip" class="tip" hidden></div></div>
+  <div class="row">
+    <label>Force <select id="firm"><option value="0">Firm 1</option><option value="1">Firm 2</option></select></label>
+    <label>to charge <select id="price"></select></label>
+    <button id="force" class="main">Force for one period</button>
+  </div>
+  <p id="status" role="status"></p>
+  <details><summary>Recent prices as a table</summary><table><thead><tr><th>Period</th><th>Firm 1</th><th>Firm 2</th><th>Profit gain</th></tr></thead><tbody id="rows"></tbody></table></details>
+</section>
+
+<section>
+  <h2>How this pair learned</h2>
+  <p class="note" id="learned"></p>
+  <div class="chart"><svg id="learning" viewBox="0 0 900 260" role="img" aria-label="Average prices of both firms while they were learning"></svg></div>
+</section>
+</main>
+
+<script>
+const DATA = __DATA__;
+const N = DATA.menu.length;
+const WINDOW = 60; // periods visible in the live chart
+const $ = id => document.getElementById(id);
+
+// ---- The game. A state is firm 1's menu position * N + firm 2's (see grid.py).
+let pair, state, period, history, usual, forced, timer = null;
+
+// The state after `s`. `force` replaces one firm's choice: {firm, choice}.
+function nextState(best, s, force) {
+  const choices = [best[0][s], best[1][s]];
+  if (force) choices[force.firm] = force.choice;
+  return choices[0] * N + choices[1];
+}
+
+// The states that repeat forever from `s`, like limit_cycle() in qlearning.py.
+function loopFrom(best, s) {
+  const seen = [];
+  while (!seen.includes(s)) { seen.push(s); s = nextState(best, s); }
+  return seen.slice(seen.indexOf(s));
+}
+
+function advance(force) {
+  state = nextState(pair.best, state, force);
+  period += 1;
+  history.push({ period, state, force });
+  if (history.length > WINDOW) history.shift();
+}
+
+// ---- Reading a state
+const priceOf = (s, firm) => DATA.menu[firm === 0 ? Math.floor(s / N) : s % N];
+const show = x => x.toFixed(2).replace("-0.00", "0.00");
+
+// ---- Drawing
+const BOX = { left: 44, right: 130, top: 16, bottom: 34 };
+const LOW = 1.4, HIGH = 2.0;
+
+function frame(width, height, xLabels, xTitle) {
+  const right = width - BOX.right, bottom = height - BOX.bottom;
+  const y = p => bottom - (p - LOW) / (HIGH - LOW) * (bottom - BOX.top);
+  let out = "";
+  for (let t = 0; t <= 6; t += 2) {
+    const p = LOW + t / 10;
+    out += `<line x1="${BOX.left}" x2="${right}" y1="${y(p)}" y2="${y(p)}" stroke="var(--grid)"/>`
+         + `<text x="${BOX.left - 8}" y="${y(p) + 4}" text-anchor="end">${p.toFixed(1)}</text>`;
+  }
+  for (const [name, p] of [["Competitive", DATA.nash], ["Cartel", DATA.cartel]]) {
+    out += `<line x1="${BOX.left}" x2="${right}" y1="${y(p)}" y2="${y(p)}" stroke="var(--ink-2)" stroke-width="1.5" stroke-dasharray="6 4"/>`
+         + `<text x="${right + 10}" y="${y(p) + 4}">${name} ${show(p)}</text>`;
+  }
+  for (const [x, text] of xLabels) out += `<text x="${x}" y="${bottom + 18}" text-anchor="middle">${text}</text>`;
+  out += `<text x="${right + 24}" y="${bottom + 18}">${xTitle}</text>`;
+  return { y, out };
+}
+
+// Firm 1 is drawn wider and underneath, so it still shows when prices are equal.
+const line = (d, firm) => `<path d="${d}" fill="none" stroke="var(--firm-${firm + 1})" stroke-width="${firm ? 2 : 5}" stroke-linejoin="round" stroke-linecap="round"/>`;
+
+const slot = (900 - BOX.left - BOX.right) / WINDOW;
+
+function drawLive() {
+  const x = i => BOX.left + i * slot;
+  const labels = history.flatMap((h, i) => h.period % 10 === 0 ? [[x(i) + slot / 2, h.period]] : []);
+  const { y, out } = frame(900, 360, labels, "Period");
+  let svg = out;
+  history.forEach((h, i) => {
+    if (h.force) svg += `<rect x="${x(i)}" y="${BOX.top}" width="${slot}" height="${360 - BOX.top - BOX.bottom}" fill="var(--ink)" opacity="0.12"/>`;
+  });
+  for (const firm of [0, 1]) {
+    svg += line(history.map((h, i) => `${i ? "V" : `M${x(0)},`}${y(priceOf(h.state, firm))}H${x(i + 1)}`).join(""), firm);
+  }
+  $("live").innerHTML = svg + `<line id="cross" y1="${BOX.top}" y2="${360 - BOX.bottom}" stroke="var(--axis)" visibility="hidden"/>`;
+
+  $("price1").textContent = show(priceOf(state, 0));
+  $("price2").textContent = show(priceOf(state, 1));
+  $("gain").textContent = show(DATA.gain[state]);
+  $("rows").replaceChildren(...history.slice(-15).reverse().map(h => {
+    const row = document.createElement("tr");
+    const mark = firm => h.force && h.force.firm === firm ? " (forced)" : "";
+    for (const text of [h.period, show(priceOf(h.state, 0)) + mark(0), show(priceOf(h.state, 1)) + mark(1), show(DATA.gain[h.state])]) {
+      row.insertCell().textContent = text;
+    }
+    return row;
+  }));
+}
+
+function drawLearning() {
+  const points = pair.learning, right = 900 - BOX.right;
+  const x = i => BOX.left + (i + 0.5) / points.length * (right - BOX.left);
+  const labels = [0, 0.5, 1].map(f => [BOX.left + f * (right - BOX.left), (f * pair.periods / 1e6).toFixed(1) + "m"]);
+  const { y, out } = frame(900, 260, labels, "Periods played");
+  $("learning").innerHTML = out + [0, 1].map(firm => line("M" + points.map((p, i) => `${x(i)},${y(p[firm])}`).join("L"), firm)).join("");
+  $("learned").textContent = `Average prices over ${pair.periods.toLocaleString("en")} periods of learning. Early prices are mostly random, so they average out near the middle of the menu.`;
+}
+
+// ---- What the status line says
+function describeUsual() {
+  $("status").textContent = usual.length === 1
+    ? "These two settled on constant prices."
+    : `These two settled on a pattern that repeats every ${usual.length} periods.`;
+}
+
+function tick(force) {
+  const before = state;
+  advance(force);
+  if (force && force.choice === pair.best[force.firm][before]) {
+    $("status").textContent = `Period ${period}: ${show(DATA.menu[force.choice])} is what firm ${force.firm + 1} would have charged anyway, so nothing changed.`;
+  } else if (force) {
+    usual = forced ? usual : loopFrom(pair.best, before);
+    forced = { ...force, at: period };
+    const own = DATA.menu[pair.best[force.firm][before]], set = DATA.menu[force.choice];
+    const change = set < own ? "a cut from" : "a rise from";
+    $("status").textContent = `Period ${period}: firm ${force.firm + 1} was forced to ${show(set)}, ${change} the ${show(own)} it would have charged.`;
+  } else if (forced && loopFrom(pair.best, state).includes(state)) {
+    const wait = period - forced.at;
+    $("status").textContent = (usual.includes(state)
+      ? "Prices are back in their usual pattern"
+      : "Prices have settled into a different pattern than before")
+      + `, ${wait} ${wait === 1 ? "period" : "periods"} after the forced price.`;
+    forced = null;
+  }
+  drawLive();
+}
+
+// ---- Controls
+function run(on) {
+  clearInterval(timer);
+  timer = on ? setInterval(tick, Number($("speed").value)) : null;
+  $("play").textContent = on ? "Pause" : "Play";
+}
+
+function load(index) {
+  pair = DATA.sessions[index];
+  state = pair.start;
+  usual = loopFrom(pair.best, state);
+  history = []; period = 0; forced = null;
+  for (let i = 0; i < 20; i++) advance();
+  describeUsual(); drawLive(); drawLearning();
+}
+
+DATA.sessions.forEach((s, i) => $("session").add(new Option(`Session ${s.number}`, i)));
+DATA.menu.forEach((p, i) => $("price").add(new Option(show(p), i)));
+$("price").value = 3;
+$("session").onchange = e => load(e.target.value);
+$("speed").onchange = () => { if (timer) run(true); };
+$("play").onclick = () => run(!timer);
+$("step").onclick = () => { run(false); tick(); };
+$("force").onclick = () => tick({ firm: Number($("firm").value), choice: Number($("price").value) });
+
+$("live").onpointermove = e => {
+  const box = $("live").getBoundingClientRect(), scale = 900 / box.width;
+  const i = Math.floor(((e.clientX - box.left) * scale - BOX.left) / slot);
+  const h = history[i];
+  if (!h) return hideTip();
+  const x = BOX.left + (i + 0.5) * slot;
+  $("cross").setAttribute("x1", x); $("cross").setAttribute("x2", x);
+  $("cross").setAttribute("visibility", "visible");
+  $("tip").textContent = `Period ${h.period}: firm 1 ${show(priceOf(h.state, 0))}, firm 2 ${show(priceOf(h.state, 1))}`;
+  $("tip").hidden = false;
+  $("tip").style.left = Math.max(0, Math.min(x / scale + 12, box.width - $("tip").offsetWidth)) + "px";
+};
+function hideTip() { $("tip").hidden = true; $("cross").setAttribute("visibility", "hidden"); }
+$("live").onpointerleave = hideTip;
+
+load(0);
+run(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+</script>
+</body>
+</html>

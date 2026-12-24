@@ -4,7 +4,7 @@ When a test says that pricing algorithms are colluding, how often is it wrong?
 
 This Python toolkit is being built to answer that. The plan is to run published collusion tests on pricing agents whose behaviour is known in advance, and to report each test's false alarms and misses.
 
-**Status:** early development. The market model, its benchmarks and the outcome measures work. The pricing agents and the collusion tests are not included yet.
+**Status:** early development. The market model, its benchmarks, the outcome measures and Q-learning agents work, and the main profit gains of Calvano et al. (2020) are replicated. The collusion tests are not included yet.
 
 ## Installation
 
@@ -56,6 +56,56 @@ Firms can also differ in quality and cost:
 market = LogitMarket(a=[2.0, 2.3, 1.8], costs=[1.0, 1.1, 0.9], a0=0.0, mu=0.25)
 ```
 
+Two Q-learning agents can compete in that market:
+
+```python
+from collusion_lab.grid import price_grid, profit_table
+from collusion_lab.qlearning import run_q_learners
+
+market = LogitMarket.symmetric(2)
+grid = price_grid(market)  # 15 prices per firm
+history, q = run_q_learners(profit_table(market, grid), n_prices=15, periods=100_000, seed=0)
+print(history.shape)  # (100000, 2): each firm's position on its price menu
+```
+
+`collusion_lab.simulate.play` runs any mix of agents, including your own. It is slower, and a test checks that both give identical prices for Q-learners with the same seed.
+
+The same module has `FixedStrategy` to replay a trained agent without further learning, `ForcedOnce` to force its price for one period, and `NoMemory` to hide past prices from it.
+
+To watch two trained agents, and force one to change its price, build a web page and open `results/live_view.html`:
+
+```bash
+python scripts/make_live_view.py
+```
+
+To simulate 20 sessions and save them as CSV files in `results/`:
+
+```bash
+python scripts/make_datasets.py
+```
+
+## Replication of Calvano et al. (2020)
+
+Average profit gain over 1,000 sessions per row, with learning rate 0.15 and exploration decay 4e-6. A session ends once no firm's best choice has changed for 100,000 periods.
+
+| Firms | This code | Published (table A5) | Difference | In standard errors | Standard deviation across sessions | Random play |
+|---|---|---|---|---|---|---|
+| 2 | 0.845 | 0.849 | -0.004 | -0.8 | 0.117 | 0.497 |
+| 3 | 0.643 | 0.643 | -0.000 | -0.1 | 0.046 | 0.399 |
+| 4 | 0.560 | 0.559 | +0.001 | +0.3 | 0.052 | 0.337 |
+
+The standard errors assume that the published sessions vary as much as these do. "Random play" is the average gain, calculated with this code, when every firm picks its price at random.
+
+All 3,000 sessions settled. The tolerance of 0.015 was chosen before the full run, from the standard deviation of 0.112 that the paper reports for two firms. The paper gives none for 3 and 4 firms, where sessions vary less, so the same tolerance is a looser check there: about 7 and 6 standard errors, against 3 for two firms. Small pilot runs had already come out close to the targets.
+
+To repeat it (up to an hour or more, using all processor cores):
+
+```bash
+python scripts/replicate_calvano.py
+```
+
+Add `--sessions 20` for a quick trial.
+
 ## Model
 
 Buyers choose one of the N products or buy nothing. Firm i's market share is
@@ -79,10 +129,15 @@ gain = (profit - nash_profit) / (cartel_profit - nash_profit)
 
 where each profit is the average per firm. It is 0 at Nash prices and 1 at cartel prices.
 
+The exact Nash price is not on the baseline price grid, so agents that compete fully do not score exactly 0. With two firms, the grid has two competitive outcomes, with gains of -0.024 and +0.117. With 3 and 4 firms it has one, with gains of -0.022 and -0.021. `collusion_lab.grid.grid_equilibria` finds them.
+
 ## Limitations
 
 - This is a controlled test environment, not a forecast of real market prices.
 - A high profit gain does not prove collusion. Two firms choosing at random from the price grid of Calvano et al. (2020) already average about 0.50 (den Boer et al., 2022).
+- `scripts/make_datasets.py` runs sessions for a fixed number of periods, not until strategies are stable, so its profit gains are not the replication.
+- Matching the average profit gain does not prove that every setting is right. For two firms, 1,000 sessions with the exploration decay doubled (0.849), or with a price grid that stops at the Nash and cartel prices (0.858), also land within the tolerance. A learning rate of 0.10 instead of 0.15 does not (0.867).
+- Only the average profit gains for 2, 3 and 4 identical firms are replicated, at one learning rate and one exploration rate. The price-war responses in the paper are not tested yet.
 - Each firm sells one product and has unlimited capacity.
 - `profit_gain` raises a `ValueError` when Nash and cartel profits are almost equal, because the index would be rounding noise.
 
@@ -98,8 +153,9 @@ The tests check both solvers against numerical optimization and compare results 
 
 - [x] Logit market with Nash and cartel benchmarks
 - [x] Profit gain, profit change per firm and consumer surplus
-- [ ] Q-learning agents and a replication of Calvano et al. (2020)
-- [ ] One interface for plugging in other agents
+- [x] Q-learning agents
+- [x] One interface for plugging in other agents
+- [x] Replication of the average profit gains in Calvano et al. (2020)
 - [ ] Published collusion tests: price level, forced price cuts and rises, new opponents
 - [ ] False-alarm and miss rates on agents with known behaviour
 

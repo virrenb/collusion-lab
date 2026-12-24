@@ -75,7 +75,7 @@ def main():
         data = pd.DataFrame(pool.map(run_session, jobs))
     results = Path(__file__).resolve().parents[1] / "results"
     results.mkdir(exist_ok=True)
-    data.to_csv(results / "replication.csv", index=False)
+    data.to_csv(results / ("replication.csv" if sessions == SESSIONS else f"replication-{sessions}-sessions.csv"), index=False)
 
     print(f"{sessions} sessions per experiment, tolerance {TOLERANCE}")
     if sessions != SESSIONS:

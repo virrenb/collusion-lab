@@ -11,11 +11,11 @@ from collusion_lab.qlearning import (
     QLearner,
     choose,
     initial_q,
+    learn,
     limit_cycle,
     q_update,
     run_q_learners,
     run_until_stable,
-    update_and_check,
 )
 from collusion_lab.simulate import play
 
@@ -173,12 +173,30 @@ def test_mistakes_are_rejected():
         (1, 9.0, False),  # the best choice gets even better
     ],
 )
-def test_update_and_check_reports_a_new_best_choice(choice, profit, changed):
+def test_learning_reports_a_new_best_choice(choice, profit, changed):
     q = np.array([[1.0, 2.0], [0.0, 0.0]])
     expected = q.copy()
     q_update(expected, 0, choice, profit, 1, 0.9, 0.5)
-    assert update_and_check(q, 0, choice, profit, 1, 0.9, 0.5) == changed
+    best = q.argmax(axis=1)
+    assert learn(q, best, 0, choice, profit, 1, 0.9, 0.5) == changed
     assert np.array_equal(q, expected)
+    assert np.array_equal(best, expected.argmax(axis=1))
+
+
+def test_remembered_best_choices_stay_correct():
+    """Small whole numbers make ties common, where a mistake would show."""
+    rng = np.random.default_rng(0)
+    q = np.zeros((3, 4))
+    best = q.argmax(axis=1)
+    for _ in range(5000):
+        state, choice, next_state = rng.integers(3), rng.integers(4), rng.integers(3)
+        before, expected = best.copy(), q.copy()
+        profit = float(rng.integers(-2, 3))
+        q_update(expected, state, choice, profit, next_state, 1.0, 0.0)
+        changed = learn(q, best, state, choice, profit, next_state, 1.0, 0.0)
+        assert np.array_equal(q, expected)
+        assert np.array_equal(best, q.argmax(axis=1))
+        assert changed == (not np.array_equal(best, before))
 
 
 @pytest.mark.parametrize("n_firms", [2, 3])

@@ -6,6 +6,21 @@ This Python toolkit is being built to answer that. The plan is to run published 
 
 **Status:** early development. The market model, Q-learning agents and five published collusion tests work, and the main profit gains of Calvano et al. (2020) are replicated. How often each test is wrong has not been measured yet.
 
+## What's in this folder
+
+Each folder has its own page that explains every file in it.
+
+| Name | What it is |
+|---|---|
+| [`src/collusion_lab`](src/collusion_lab) | The toolkit: the market, the learning agents and the collusion tests |
+| [`scripts`](scripts) | The programs you run to train agents, repeat the published results and run the tests |
+| [`tests`](tests) | Checks that the code gives the right answers |
+| `.github/workflows/tests.yml` | Tells GitHub to run those checks after every push |
+| `requirements.txt` | The exact version of every Python package used |
+| `pyproject.toml` | The project's name, Python version and settings, so that `pip` can install it |
+| `.gitignore` | Files that stay off GitHub, such as `results/` |
+| `LICENSE` | The MIT license: anyone may use this code if they keep the notice |
+
 ## Installation
 
 Requires Python 3.13.

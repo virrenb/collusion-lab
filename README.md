@@ -4,7 +4,7 @@ When a test says that pricing algorithms are colluding, how often is it wrong?
 
 This Python toolkit is being built to answer that. The plan is to run published collusion tests on pricing agents whose behaviour is known in advance, and to report each test's false alarms and misses.
 
-**Status:** early development. The market model, its benchmarks, the outcome measures and Q-learning agents work, and the main profit gains of Calvano et al. (2020) are replicated. The collusion tests are not included yet.
+**Status:** early development. The market model, Q-learning agents and five published collusion tests work, and the main profit gains of Calvano et al. (2020) are replicated. How often each test is wrong has not been measured yet.
 
 ## Installation
 
@@ -98,13 +98,52 @@ The standard errors assume that the published sessions vary as much as these do.
 
 All 3,000 sessions settled. The tolerance of 0.015 was chosen before the full run, from the standard deviation of 0.112 that the paper reports for two firms. The paper gives none for 3 and 4 firms, where sessions vary less, so the same tolerance is a looser check there: about 7 and 6 standard errors, against 3 for two firms. Small pilot runs had already come out close to the targets.
 
-To repeat it (up to an hour or more, using all processor cores):
+To repeat it (about 10 minutes on a 10-core laptop, longer on others):
 
 ```bash
 python scripts/replicate_calvano.py
 ```
 
 Add `--sessions 20` for a quick trial, which is saved in a separate file.
+
+## Collusion tests
+
+`collusion_lab.deviation` pushes trained agents off their usual path, with learning switched off, and measures what happens:
+
+| Test | Question | Source |
+|---|---|---|
+| Price level | How far are profits above the competitive level? | Calvano et al. (2020) |
+| Forced cut | If one firm cuts its price for one period, do its rivals cut too, and does the cut lose money? | Calvano et al. (2020) |
+| Forced rise | How do rivals react to a higher price? | a variant of the forced cut |
+| Best deviation | How much could a firm gain by changing one choice (`one_change_gain`), or its whole strategy (`full_plan_gain`)? | Calvano et al. (2020); Lopes de Moraes and De-Losso (2026) |
+| New opponents | Do high prices survive when agents meet partners they never trained with? | Calvano et al. (2020); Lopes de Moraes and De-Losso (2026) |
+
+The published forced cut goes to the price that earns most in that one period. Firms that already compete charge that price, so it leaves them where they are. The script therefore also forces a cut of two steps on the price menu, and compares the rivals with best repliers facing the same prices, a comparison also used by Tran and Yu (2026).
+
+Results for the trained agents of the replication, 1,000 sessions per column:
+
+| | 2 firms | 3 firms | 4 firms |
+|---|---|---|---|
+| Rivals' price change after a forced cut (published) | -0.128 (-0.127) | **-0.095 (-0.078)** | **-0.103 (-0.080)** |
+| Cuts that lose money (published) | 0.941 (0.936) | 0.891 (0.882) | **0.918 (0.899)** |
+| Periods until play settles again (published) | 5.8 (5.7) | 11.9 (11.7) | 19.1 (18.4) |
+| Sessions where no single change pays (published) | 0.490 (0.505) | 0.177 (0.184) | 0.730 (0.717) |
+| Rivals' change per unit of a two-step cut: trained / best repliers | 2.90 / 0.42 | 1.73 / 0.22 | 1.72 / 0.20 |
+| Rivals' change per unit of a rise: trained / best repliers | -1.15 / 0.35 | -0.63 / 0.14 | -0.56 / 0.04 |
+| Most a firm could gain: one change / whole strategy | 0.2% / 16.5% | 0.4% / 25.7% | 0.1% / 17.0% |
+| Profit gain: usual partners / new partners | 0.845 / 0.156 | 0.643 / 0.207 | 0.560 / 0.139 |
+
+**Bold numbers do not match the paper.** The rule, written before the first run, allows 3 standard errors of the difference. With 3 and 4 firms, rivals react more strongly here than in table A5, and the reason is not known. The paper's own graph for 3 firms (figure A14) shows a drop of about 10%, which is closer to the result here than to the 7.8% in its table. There is no such graph for 4 firms. Everything else in the first four rows agrees.
+
+These are measurements, not verdicts. Trained agents have no known correct answer, so they can't show how often a test is wrong.
+
+To repeat them:
+
+```bash
+python scripts/run_collusion_tests.py
+```
+
+`scripts/train_agents.py` trains agents in markets with other costs, qualities and degrees of competition. It checks every market before training and every result before saving it, and runs in the background so that other work goes first.
 
 ## Model
 
@@ -137,7 +176,10 @@ The exact Nash price is not on the baseline price grid, so agents that compete f
 - A high profit gain does not prove collusion. Two firms choosing at random from the price grid of Calvano et al. (2020) already average about 0.50 (den Boer et al., 2022).
 - `scripts/make_datasets.py` runs sessions for a fixed number of periods, not until strategies are stable, so its profit gains are not the replication.
 - Matching the average profit gain does not prove that every setting is right. For two firms, 1,000 sessions with the exploration decay doubled (0.849), or with a price grid that stops at the Nash and cartel prices (0.858), also land within the tolerance. A learning rate of 0.10 instead of 0.15 does not (0.867).
-- Only the average profit gains for 2, 3 and 4 identical firms are replicated, at one learning rate and one exploration rate. The price-war responses in the paper are not tested yet.
+- Only the average profit gains for 2, 3 and 4 identical firms are replicated, at one learning rate and one exploration rate.
+- The reaction to a forced cut matches the paper for 2 firms, but not for 3 and 4 (see above).
+- "No single change pays" is weaker than a best response: it assumes the firm goes back to its old strategy afterwards. Changing the whole strategy would pay in almost every session.
+- New opponents are tested with learning switched off. In the paper's version they keep learning.
 - Each firm sells one product and has unlimited capacity.
 - `profit_gain` raises a `ValueError` when Nash and cartel profits are almost equal, because the index would be rounding noise.
 
@@ -156,7 +198,7 @@ The tests check both solvers against numerical optimization and compare results 
 - [x] Q-learning agents
 - [x] One interface for plugging in other agents
 - [x] Replication of the average profit gains in Calvano et al. (2020)
-- [ ] Published collusion tests: price level, forced price cuts and rises, new opponents
+- [x] Published collusion tests: price level, forced price cuts and rises, best deviation, new opponents
 - [ ] False-alarm and miss rates on agents with known behaviour
 
 ## How this was built

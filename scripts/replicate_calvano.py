@@ -21,47 +21,38 @@ of sessions gets its own file, such as results/replication-20-sessions.csv.
 """
 
 import argparse
-from concurrent.futures import ProcessPoolExecutor
-from functools import cache
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from collusion_lab.grid import all_choices, price_grid, profit_table
-from collusion_lab.market import LogitMarket
 from collusion_lab.metrics import profit_gain
-from collusion_lab.qlearning import limit_cycle, run_until_stable
+from collusion_lab.qlearning import loop_from, next_states
+from collusion_lab.sessions import baseline, baseline_setting, trained_sessions
 
 TARGETS = {2: 0.849, 3: 0.643, 4: 0.559}
 TOLERANCE = 0.015
 SESSIONS = 1000
 
 
-@cache  # once per worker process
-def tables(n_firms):
-    """Return the profits and the profit gain in every state."""
-    market = LogitMarket.symmetric(n_firms)
-    grid = price_grid(market)
-    n_prices = grid.shape[1]
-    prices = grid[np.arange(n_firms), all_choices(n_firms, n_prices)]
-    return profit_table(market, grid), profit_gain(market, prices), n_prices
-
-
-def run_session(job):
-    n_firms, number = job
-    profits, gain, n_prices = tables(n_firms)
-    # Both numbers go into the seed, so no two sessions share random numbers.
-    session = run_until_stable(profits, n_prices, seed=[n_firms, number])
-    cycle = limit_cycle(session.q, session.state)
-    return {
-        "n_firms": n_firms,
-        "session": number,
-        "profit_gain": gain[cycle].mean(),
-        "cycle_length": len(cycle),
-        "periods": session.periods,
-        "converged": session.converged,
-    }
+def measure(n_firms, trained):
+    """Return one row per session."""
+    market, _, prices, n_prices = baseline(n_firms)
+    gain = profit_gain(market, prices)
+    cycles = [
+        loop_from(next_states(best, n_prices), int(state))
+        for best, state in zip(trained.best, trained.state)
+    ]
+    return pd.DataFrame(
+        {
+            "n_firms": n_firms,
+            "session": range(len(cycles)),
+            "profit_gain": [gain[cycle].mean() for cycle in cycles],
+            "cycle_length": [len(cycle) for cycle in cycles],
+            "periods": trained.periods,
+            "converged": trained.converged,
+        }
+    )
 
 
 def file_name(sessions):
@@ -76,11 +67,9 @@ def main():
     if sessions < 2:
         parser.error("--sessions must be at least 2")
 
-    jobs = [(n_firms, number) for n_firms in TARGETS for number in range(sessions)]
-    with ProcessPoolExecutor() as pool:
-        data = pd.DataFrame(pool.map(run_session, jobs))
     results = Path(__file__).resolve().parents[1] / "results"
-    results.mkdir(exist_ok=True)
+    tables = [measure(n, trained_sessions(baseline_setting(n), sessions, results)) for n in TARGETS]
+    data = pd.concat(tables, ignore_index=True)
     data.to_csv(results / file_name(sessions), index=False)
 
     print(f"{sessions} sessions per experiment, tolerance {TOLERANCE}")

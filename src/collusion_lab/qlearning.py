@@ -3,9 +3,10 @@
 An agent keeps a table Q. Q[state, choice] is its estimate of all future
 profit, if last period's choices were `state` and it now picks `choice`.
 
-The functions marked @njit are compiled to machine code by Numba. Both ways of
-running agents, run_q_learners() here and play() in simulate.py, use the same
-compiled functions for choosing and learning.
+The functions marked @njit are compiled to machine code by Numba. play() in
+simulate.py uses choose() and q_update(), which follow the formulas directly.
+The fast path here gives identical results, but remembers each state's best
+choice instead of searching for it every period.
 """
 
 import math
@@ -42,15 +43,23 @@ def q_update(q, state, choice, profit, next_state, alpha, delta):
 
 
 @njit
-def update_and_check(q, state, choice, profit, next_state, alpha, delta):
-    """Do one q_update. Return True if the best choice in `state` changed.
+def learn(q, best, state, choice, profit, next_state, alpha, delta):
+    """Do one q_update and keep `best` correct. Return True if it changed.
 
-    An update changes one entry of q, so no other state's best choice can
-    change. Checking this one state is as good as checking the whole table.
+    best[state] is the position of the largest value in q[state]. Remembering
+    it saves searching all prices again in every period. An update changes one
+    entry of q, so no other state's best choice can change.
     """
-    before = np.argmax(q[state])
-    q_update(q, state, choice, profit, next_state, alpha, delta)
-    return np.argmax(q[state]) != before
+    old, target = q[state, choice], profit + delta * q[next_state, best[next_state]]
+    new = (1 - alpha) * old + alpha * target
+    q[state, choice] = new
+    before = best[state]
+    if choice == before:
+        if new < old:  # another price may be better now, so search
+            best[state] = np.argmax(q[state])
+    elif new > q[state, before] or (new == q[state, before] and choice < before):
+        best[state] = choice  # on a tie, the cheapest price, as in choose()
+    return best[state] != before
 
 
 def initial_q(profits, n_prices, delta):
@@ -108,39 +117,45 @@ class QLearner:
 
 
 @njit
-def _step(q, profits, state, period, alpha, beta, delta, rngs, choices):
+def _step(q, best, profits, state, period, alpha, beta, delta, rngs, choices):
     """Play one period: all firms choose, then all firms learn.
 
     Writes the firms' choices into `choices`. Returns the next state and
     whether any firm's best choice changed.
     """
     n_firms, _, n_prices = q.shape
+    explore = math.exp(-beta * period)
     next_state = 0
-    for i in range(n_firms):
-        choices[i] = choose(q[i], state, period, beta, rngs[i])
+    for i in range(n_firms):  # the same rule as choose()
+        if rngs[i].random() < explore:
+            choices[i] = int(rngs[i].random() * n_prices)
+        else:
+            choices[i] = best[i, state]
         next_state = next_state * n_prices + choices[i]
     changed = False
     for i in range(n_firms):
         profit = profits[next_state, i]
-        if update_and_check(q[i], state, choices[i], profit, next_state, alpha, delta):
+        if learn(q[i], best[i], state, choices[i], profit, next_state, alpha, delta):
             changed = True
     return next_state, changed
 
 
 @njit
-def _run(q, profits, state, periods, alpha, beta, delta, rngs):
+def _run(q, best, profits, state, periods, alpha, beta, delta, rngs):
     history = np.empty((periods, q.shape[0]), dtype=np.int16)
     for period in range(periods):
-        state, _ = _step(q, profits, state, period, alpha, beta, delta, rngs, history[period])
+        state, _ = _step(q, best, profits, state, period, alpha, beta, delta, rngs, history[period])
     return history
 
 
 @njit
-def _run_until_stable(q, profits, state, stable_periods, max_periods, alpha, beta, delta, rngs):
+def _run_until_stable(
+    q, best, profits, state, stable_periods, max_periods, alpha, beta, delta, rngs
+):
     choices = np.empty(q.shape[0], dtype=np.int16)
     period = unchanged = 0
     while unchanged < stable_periods and period < max_periods:
-        state, changed = _step(q, profits, state, period, alpha, beta, delta, rngs, choices)
+        state, changed = _step(q, best, profits, state, period, alpha, beta, delta, rngs, choices)
         unchanged = 0 if changed else unchanged + 1
         period += 1
     return state, period, unchanged >= stable_periods
@@ -168,7 +183,7 @@ def run_q_learners(profits, n_prices, periods, seed, alpha=0.15, beta=4e-6, delt
     representative experiment of Calvano et al. (2020).
     """
     q, state, rngs = _start(profits, n_prices, seed, alpha, beta, delta)
-    history = _run(q, profits, state, periods, alpha, beta, delta, rngs)
+    history = _run(q, q.argmax(axis=2), profits, state, periods, alpha, beta, delta, rngs)
     return history, q
 
 
@@ -202,9 +217,32 @@ def run_until_stable(
         raise ValueError("stable_periods and max_periods must be at least 1")
     q, state, rngs = _start(profits, n_prices, seed, alpha, beta, delta)
     state, periods, converged = _run_until_stable(
-        q, profits, state, stable_periods, max_periods, alpha, beta, delta, rngs
+        q, q.argmax(axis=2), profits, state, stable_periods, max_periods, alpha, beta, delta, rngs
     )
     return Session(q, state, periods, converged)
+
+
+def next_states(best, n_prices):
+    """Return the state that follows each state when nobody learns or explores.
+
+    best[firm, state]: the choice each firm makes, for example q.argmax(axis=2)
+    """
+    result = np.zeros(best.shape[1], dtype=np.int64)
+    for choices in best:
+        result = result * n_prices + choices
+    return result
+
+
+def loop_from(follow, state):
+    """Return the states that repeat forever when play starts from `state`.
+
+    follow: the state after each state, from next_states()
+    """
+    seen = {}  # state -> when it was first visited; dicts keep this order
+    while state not in seen:
+        seen[state] = len(seen)
+        state = int(follow[state])
+    return np.array(list(seen)[seen[state] :])
 
 
 def limit_cycle(q, state):
@@ -214,13 +252,4 @@ def limit_cycle(q, state):
     fixed next state and play must end in a loop. A constant price is a loop
     of length 1. Averaging over the loop gives the long-run outcome.
     """
-    n_prices = q.shape[2]
-    best = q.argmax(axis=2)
-    seen = {}  # state -> when it was first visited; dicts keep this order
-    while state not in seen:
-        seen[state] = len(seen)
-        next_state = 0
-        for choice in best[:, state]:
-            next_state = next_state * n_prices + int(choice)
-        state = next_state
-    return np.array(list(seen)[seen[state] :])
+    return loop_from(next_states(q.argmax(axis=2), q.shape[2]), state)

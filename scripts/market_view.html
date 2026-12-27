@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Collusion lab, live</title>
+<style>
+:root {
+  color-scheme: dark;
+  --ground: #080b12; --rule: rgb(255 255 255 / 0.08); --lift: rgb(255 255 255 / 0.07);
+  --ink: #f3f6fb; --ink-2: #98a2b5; --act: #ffb84d;
+  --firm-1: #338ced; --firm-2: #e76624; --firm-3: #00a888;
+  --text: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); font: 400 13px/1.4 var(--text); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+  background: radial-gradient(900px 480px at 62% -180px, rgb(51 140 237 / 0.26), transparent 70%), radial-gradient(700px 420px at 4% 108%, rgb(0 168 136 / 0.14), transparent 70%), var(--ground); background-attachment: fixed; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: 26px; font-weight: 650; letter-spacing: -0.022em; line-height: 1.15; }
+h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+b { font-weight: 600; color: var(--ink); }
+.dim { color: var(--ink-2); }
+button { font: inherit; font-weight: 500; color: var(--ink-2); background: none; border: 0; border-radius: 8px; padding: 5px 11px; min-height: 28px; cursor: pointer; transition: background 0.15s, color 0.15s; }
+button:hover { color: var(--ink); background: var(--lift); }
+button[aria-pressed="true"] { background: rgb(255 255 255 / 0.15); color: var(--ink); }
+.group { display: flex; gap: 2px; padding: 3px; border-radius: 11px; background: rgb(255 255 255 / 0.05); }
+#play { background: var(--ink); color: #10141d; min-width: 62px; }
+#play:hover { background: #fff; }
+:focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
+
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 26px; padding: 18px 22px 14px; }
+header .live { margin-left: auto; }
+.lamp { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); margin-right: 8px; }
+.lamp.on { background: #37d6a5; animation: breathe 2.4s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 6px rgb(55 214 165 / 0.16); } }
+.desk { display: grid; gap: 12px; padding: 0 14px; grid-template-columns: minmax(0, 1fr); }
+.panel { background: linear-gradient(rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.02) 140px), rgb(17 21 31 / 0.86); border-radius: 18px; box-shadow: inset 0 1px rgb(255 255 255 / 0.07), 0 18px 40px rgb(0 0 0 / 0.28); padding: 14px 16px; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 8px; }
+.bar .push { margin-left: auto; }
+#watch .bar { gap: 4px; }
+
+/* Watchlist */
+#list { list-style: none; margin: 0 -8px; padding: 0; overflow-y: auto; flex: 1; scrollbar-width: none; mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
+#list button { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; width: 100%; text-align: left; padding: 7px 10px 9px; border-radius: 11px; align-items: baseline; font-weight: 400; }
+#list button[aria-current="true"] { background: rgb(255 255 255 / 0.1); }
+#list .place { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#list .place small { font-weight: 400; font-size: 12px; color: var(--ink-2); margin-left: 6px; }
+#list .way { grid-column: 1 / 3; height: 3px; margin-top: 6px; border-radius: 3px; background: rgb(255 255 255 / 0.09); }
+#list .way i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #4f78c9, #a9c8ff); }
+@keyframes arrive { from { background: rgb(55 214 165 / 0.35); } }
+#list .new { animation: arrive 2s ease-out; }
+
+/* Charts */
+.plot { position: relative; flex: 1; min-height: 0; }
+.plot svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+svg text { fill: var(--ink-2); font: 400 11px var(--text); }
+svg text.name { fill: var(--ink); font-size: 13px; font-weight: 600; }
+svg text.tag { fill: #fff; font-size: 12px; font-weight: 600; }
+.tip { position: absolute; top: 8px; pointer-events: none; background: rgb(34 40 54 / 0.82); backdrop-filter: blur(14px); border-radius: 11px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.4), inset 0 0 0 1px var(--rule); padding: 8px 12px; font-size: 12px; line-height: 1.6; white-space: pre; z-index: 1; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 7px; }
+
+/* Price ladders */
+#ladders { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+.ladder h3 { font-size: 12px; font-weight: 500; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ladder .now { font-size: 23px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.25; display: block; }
+.rungs { position: relative; margin-top: 6px; padding: 4px; border-radius: 13px; background: rgb(255 255 255 / 0.04); }
+.rungs button { position: relative; display: block; width: 100%; height: 21px; min-height: 0; padding: 0 9px; border-radius: 7px; text-align: right; font-size: 12px; line-height: 21px; transition: background 0.25s, box-shadow 0.25s, color 0.15s; }
+.rungs button i { position: absolute; left: 7px; top: 9px; height: 3px; border-radius: 3px; opacity: 0.85; transition: width 0.3s; }
+.rungs button.on { color: #fff; font-weight: 650; }
+.rungs button.on i { opacity: 0; }
+.rungs hr { position: absolute; left: 10px; right: 10px; margin: 0; border: 0; height: 1px; background: linear-gradient(90deg, rgb(255 255 255 / 0.55), transparent 65%); pointer-events: none; }
+
+#status { min-height: 2.8em; margin: 12px 0 10px; color: var(--ink); }
+#tape { flex: 1; overflow-y: auto; min-height: 90px; max-height: 320px; margin: 0 -6px; scrollbar-width: none; mask-image: linear-gradient(#000 calc(100% - 24px), transparent); }
+table { border-collapse: separate; border-spacing: 0; width: 100%; }
+th { font-weight: 400; color: var(--ink-2); font-size: 12px; }
+th, td { padding: 4px 6px; text-align: right; white-space: nowrap; }
+td:first-child { color: var(--ink-2); }
+th.text, td.text, td:first-child, th:first-child { text-align: left; }
+tr.forced td { background: rgb(255 184 77 / 0.16); color: var(--act); }
+tr.forced td:first-child { border-radius: 8px 0 0 8px; }
+tr.forced td:last-child { border-radius: 0 8px 8px 0; }
+#dots { height: 54px; flex: none; }
+
+/* Trading firms' reports */
+.split { display: flex; gap: 3px; height: 10px; margin: 4px 0 14px; }
+.split i { border-radius: 5px; }
+.firms { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 28px; }
+.firms strong { display: block; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.3; }
+.firms dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 6px 0 0; }
+.firms dt { color: var(--ink-2); }
+.firms dd { margin: 0; text-align: right; font-weight: 500; }
+
+footer { padding: 12px 22px 14px; font-size: 12px; }
+kbd { font: 500 11px var(--text); background: var(--lift); border-radius: 5px; padding: 2px 6px; }
+
+#watch { height: 380px; }
+#agents { height: 580px; order: -2; }
+#real { height: 340px; }
+#trade { order: -1; }
+.reports #real { height: auto; }
+.reports #real-body { flex: none; }
+@media (max-width: 1079px) { #trade .rungs button { height: 26px; line-height: 26px; } #trade .rungs button i { top: 12px; } }
+@media (max-width: 640px) { .firms { grid-auto-flow: row; } }
+@media (min-width: 1080px) {
+  .desk { grid-template: minmax(0, 3fr) minmax(0, 2fr) / 250px minmax(0, 1fr) 344px; height: max(670px, calc(100vh - 136px)); }
+  .desk.reports { grid-template-rows: minmax(0, 1fr) auto; }
+  #tape { max-height: none; }
+  #watch, #agents, #real, #trade { height: auto; min-height: 0; order: 0; }
+  #watch { grid-area: 1 / 1 / 3 / 2; }
+  #agents { grid-area: 1 / 2; }
+  #real { grid-area: 2 / 2; }
+  #trade { grid-area: 1 / 3 / 3 / 4; }
+}
+@media (prefers-reduced-motion: reduce) { *, .lamp.on, #list .new { animation: none; transition: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="title">Waiting for the first market</h1>
+  <span id="fuel-total" class="dim"></span>
+  <span id="finance-total" class="dim"></span>
+  <span class="live" role="status"><i class="lamp" id="lamp"></i><span id="updated">Loading</span></span>
+</header>
+
+<main class="desk">
+  <section class="panel" id="watch" aria-label="Newest trained markets">
+    <div class="bar">
+      <div class="group" role="group" aria-label="Industry"><button data-industry="finance">Stocks</button><button data-industry="fuel">Fuel</button></div>
+      <button id="follow" class="push" aria-pressed="true" title="Open the newest market every 30 seconds">Follow new</button>
+    </div>
+    <div class="bar dim"><span>Newest markets</span><span class="push" title="0% is competitive profit, 100% is cartel profit">Way to cartel</span></div>
+    <ul id="list"></ul>
+    <div class="bar" style="margin:10px 0 0"><span id="dots-title"></span></div>
+    <div class="plot" id="dots"></div>
+  </section>
+
+  <section class="panel" id="agents" aria-label="Trained agents">
+    <div class="bar">
+      <h2>Agents trading</h2>
+      <span class="dim" id="unit"></span>
+      <div class="group push" role="group" aria-label="Trained group" id="groups"></div>
+      <div class="group" role="group" aria-label="Speed"><button data-speed="1000">1x</button><button data-speed="450" aria-pressed="true">2x</button><button data-speed="120">8x</button></div>
+      <div class="group"><button id="play">Pause</button><button id="step">Step</button></div>
+    </div>
+    <div class="plot" id="live"></div>
+  </section>
+
+  <section class="panel" id="real" aria-label="Real market data">
+    <div class="bar"><h2 id="real-title">Real data</h2><span id="quotes" class="bar" style="margin:0"></span></div>
+    <div class="plot scroll" id="real-body"></div>
+  </section>
+
+  <section class="panel" id="trade" aria-label="Force a price">
+    <div class="bar"><h2>Force an agent's price</h2><span class="dim">Click any price</span></div>
+    <div id="ladders"></div>
+    <p id="status" role="status"></p>
+    <div id="tape" tabindex="0" aria-label="Price changes, newest first"></div>
+  </section>
+</main>
+
+<footer class="dim">
+  <p id="source"></p>
+  <p>The agents are not the real companies. They only got averages of the real data, and learning is finished, so they follow fixed strategies. "Competitive" assumes the real averages are competitive. This page can't predict prices or show that real firms collude. Keys: <kbd>Space</kbd> pause, <kbd>S</kbd> step, <kbd>1</kbd> to <kbd>3</kbd> group.</p>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const WINDOW = 60; // periods visible
+let info = null, data = null, wantedFile = null, industry = "finance", follow = true, speed = 450;
+let pair, state, period, history, changes, usual, forced, timer = null, seen = null;
+
+const esc = text => String(text).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const color = firm => `var(--firm-${firm + 1})`;
+const show = x => x.toFixed(data.industry === "fuel" ? 1 : 2);
+const percent = x => `${Math.round(x * 100)}%`;
+const many = x => x.toLocaleString("en");
+const title = text => text.toLowerCase().replace(/(^|[\s'-])[a-z]/g, c => c.toUpperCase());
+const placeOf = m => m.name.startsWith("fuel") ? title(m.place) : m.place;
+const when = m => m.name.startsWith("fuel") ? `Q${m.period.slice(5)} ${m.period.slice(0, 4)}` : new Date(m.period + "-15").toLocaleDateString("en", { month: "short", year: "numeric" });
+const press = (buttons, chosen) => buttons.forEach(b => b.setAttribute("aria-pressed", chosen(b)));
+
+// ---- Data arrives as scripts, because a page opened from disk can't fetch files.
+function loadScript(path) {
+  const script = document.createElement("script");
+  script.src = `${path}?${Date.now()}`;
+  script.onload = script.onerror = () => script.remove();
+  document.head.append(script);
+}
+
+function onStatus(status) {
+  info = status;
+  const { fuel, finance } = info.industries;
+  $("finance-total").innerHTML = `Stocks <b>${many(finance.trained)}</b> markets, <b>${many(finance.agents)}</b> agents`;
+  $("fuel-total").innerHTML = `Fuel <b>${many(fuel.trained)}</b> markets, <b>${many(fuel.agents)}</b> agents`;
+  showAge();
+  fillList();
+  if (!data && !wantedFile) openNewest();
+}
+
+function showAge() {
+  if (!info) return;
+  const last = Object.values(info.industries).flatMap(x => x.markets.slice(0, 1).map(m => m.finished)).sort().pop();
+  const stale = Date.now() - new Date(info.updated) > 60000;
+  const training = !stale && last && Date.now() - new Date(last) < 300000;
+  $("lamp").className = training ? "lamp on" : "lamp";
+  $("updated").innerHTML = (stale ? "Page stopped updating" : training ? "Training now" : "Training stopped")
+    + (last ? `, last market <b>${last.slice(11, 19)}</b>` : "");
+}
+
+function fillList() {
+  const markets = info.industries[industry].markets, before = seen;
+  seen = new Set(Object.values(info.industries).flatMap(x => x.markets.map(m => m.name)));
+  const scroll = $("list").scrollTop;
+  $("list").replaceChildren(...markets.map(m => {
+    const item = document.createElement("li"), button = document.createElement("button");
+    const other = m.name.endsWith("/0.2") ? "" : `, ${percent(m.name.split("/").pop())} buy elsewhere`;
+    button.innerHTML = `<span class="place">${esc(placeOf(m))}<small>${when(m)}${other}</small></span><b>${percent(m.gain)}</b><span class="way"><i style="width:${Math.min(100, Math.max(0, m.gain * 100))}%"></i></span>`;
+    button.setAttribute("aria-current", !!data && data.name === m.name);
+    if (before && !before.has(m.name)) button.className = "new";
+    button.onclick = () => { stay(); open(m.file); };
+    item.append(button);
+    return item;
+  }));
+  $("list").scrollTop = scroll;
+  press(document.querySelectorAll("[data-industry]"), b => b.dataset.industry === industry);
+}
+
+function open(file) {
+  if (data && file === data.file) return;
+  wantedFile = file;
+  loadScript(`markets/${encodeURIComponent(file)}`);
+}
+function openNewest() {
+  const [newest] = info ? info.industries[industry].markets : [];
+  if (newest) open(newest.file);
+}
+
+function onMarket(market) {
+  data = { ...market, file: wantedFile };
+  data.sessions.forEach(s => { s.moves = s.best.map(text => Uint8Array.from(text, c => c.charCodeAt(0) - 97)); });
+  if (info) fillList();
+  const fuel = data.industry === "fuel";
+  document.querySelector(".desk").classList.toggle("reports", !fuel);
+  $("title").textContent = `${placeOf(data)}, ${when(data)}`;
+  $("unit").textContent = fuel ? "Cents per litre" : "Price when cost is 1";
+  $("source").textContent = fuel
+    ? "Real prices: regular petrol at one station per brand, in Australian cents per litre, from FuelWatch, Government of Western Australia."
+    : "Real data: monthly SEC Rule 605 reports, not audited. Spreads are in hundredths of a percent of the stock price. Shares are out of these firms only: Citadel Securities and Jane Street are missing.";
+  $("groups").replaceChildren(...data.sessions.map((s, i) => {
+    const button = document.createElement("button");
+    button.textContent = `Group ${i + 1}`;
+    button.onclick = () => { stay(); start(i); };
+    return button;
+  }));
+  buildLadders();
+  drawReal();
+  start(0);
+}
+
+// ---- The game. A state lists every firm's menu position, firm 1 first (see grid.py).
+const N = () => data.menus[0].length;
+const choice = (s, firm) => Math.floor(s / N() ** (data.firms.length - 1 - firm)) % N();
+const priceOf = (s, firm) => data.menus[firm][choice(s, firm)];
+
+function nextState(s, force) {
+  return pair.moves.reduce((next, move, firm) => next * N() + (force && force.firm === firm ? force.choice : move[s]), 0);
+}
+function loopFrom(s) {
+  const path = [];
+  while (!path.includes(s)) { path.push(s); s = nextState(s); }
+  return path.slice(path.indexOf(s));
+}
+function advance(force) {
+  const before = state;
+  state = nextState(state, force);
+  period += 1;
+  history.push({ period, state, force });
+  if (history.length > WINDOW) history.shift();
+  data.firms.forEach((_, firm) => {
+    const from = priceOf(before, firm), to = priceOf(state, firm);
+    if (from !== to || (force && force.firm === firm)) changes.unshift({ period, firm, from, to, forced: !!force && force.firm === firm });
+  });
+  changes.length = Math.min(changes.length, 60);
+}
+
+function start(index) {
+  pair = data.sessions[index];
+  press([...$("groups").children], b => b === $("groups").children[index]);
+  state = pair.start; usual = loopFrom(state); history = []; changes = []; period = 0; forced = null;
+  for (let i = 0; i < WINDOW; i++) advance();
+  $("status").textContent = usual.length === 1 ? "These agents settled on constant prices." : `These agents settled on a pattern that repeats every ${usual.length} periods.`;
+  drawDots(index);
+  draw();
+}
+
+function tick(force) {
+  if (!data) return;
+  const before = state, own = force && pair.moves[force.firm][before], same = force && force.choice === own;
+  advance(same ? undefined : force);
+  if (same) {
+    $("status").textContent = `Period ${period}: that is what ${data.firms[force.firm]}'s agent would have charged anyway, so nothing changed.`;
+  } else if (force) {
+    usual = forced ? usual : loopFrom(before);
+    forced = { at: period };
+    const menu = data.menus[force.firm];
+    $("status").textContent = `Period ${period}: ${data.firms[force.firm]}'s agent was forced to ${show(menu[force.choice])}, ${force.choice < own ? "a cut" : "a rise"} from the ${show(menu[own])} it would have charged.`;
+  } else if (forced && loopFrom(state).includes(state)) {
+    const wait = period - forced.at;
+    $("status").textContent = (usual.includes(state) ? "Prices are back in their usual pattern" : "Prices have settled into a different pattern than before") + `, ${wait} ${wait === 1 ? "period" : "periods"} after the forced price.`;
+    forced = null;
+  }
+  draw(true);
+}
+
+// ---- Ladders: every price on an agent's menu, highest on top
+function buildLadders() {
+  $("ladders").replaceChildren(...data.firms.map((name, firm) => {
+    const ladder = document.createElement("div"), menu = data.menus[firm], rungs = document.createElement("div");
+    ladder.className = "ladder";
+    ladder.innerHTML = `<h3 title="Agent for ${esc(name)}"><span><i class="dot" style="background:${color(firm)}"></i>${esc(name)}</span></h3><span class="now"></span>`;
+    rungs.className = "rungs";
+    for (let i = menu.length - 1; i >= 0; i--) {
+      const rung = document.createElement("button");
+      rung.innerHTML = `<i style="background:${color(firm)}"></i>${show(menu[i])}`;
+      rung.setAttribute("aria-label", `Force the agent for ${name} to charge ${show(menu[i])}`);
+      rung.onclick = () => { stay(); tick({ firm, choice: i }); };
+      rungs.append(rung);
+    }
+    const spacing = menu[1] - menu[0];
+    for (const [word, price] of [["Competitive price", data.nash[firm]], ["Cartel price", data.cartel[firm]]]) {
+      const line = document.createElement("hr");
+      line.title = word;
+      line.style.top = `${((menu[menu.length - 1] - price) / spacing + 0.5) / menu.length * 100}%`;
+      rungs.append(line);
+    }
+    ladder.append(rungs);
+    return ladder;
+  }));
+}
+
+function drawLadders() {
+  data.firms.forEach((_, firm) => {
+    const ladder = $("ladders").children[firm], counts = Array(N()).fill(0), now = choice(state, firm);
+    history.forEach(h => { counts[choice(h.state, firm)] += 1; });
+    ladder.querySelector(".now").textContent = show(priceOf(state, firm));
+    ladder.querySelectorAll(".rungs button").forEach((rung, k) => {
+      const i = N() - 1 - k;
+      rung.className = i === now ? "on" : "";
+      rung.style.background = i === now ? color(firm) : "";
+      rung.style.boxShadow = i === now ? `0 0 18px color-mix(in srgb, ${color(firm)} 55%, transparent)` : "";
+      rung.firstChild.style.width = `${counts[i] / history.length * 45}%`;
+      rung.firstChild.style.minWidth = counts[i] ? "4px" : "0"; // how often it was charged lately
+    });
+  });
+}
+
+function drawTape() {
+  $("tape").innerHTML = changes.length === 0
+    ? `<p class="dim" style="padding:6px">No price changes yet. Click a price above to force one.</p>`
+    : `<table><thead><tr><th>Period</th><th class="text">Agent</th><th>Price</th><th>Change</th></tr></thead><tbody>`
+      + changes.map(c => `<tr class="${c.forced ? "forced" : ""}"><td>${c.period}</td><td class="text"><i class="dot" style="background:${color(c.firm)}"></i>${esc(data.firms[c.firm].split(" ")[0])}${c.forced ? ", forced" : ""}</td><td>${show(c.to)}</td><td>${c.to > c.from ? "▲" : c.to < c.from ? "▼" : "="} ${show(Math.abs(c.to - c.from))}</td></tr>`).join("") + "</tbody></table>";
+}
+
+// ---- The agents' chart: one strip per agent, then their joint profit
+let pointer = null;
+const LEFT = 6, RIGHT = 74;
+
+// A smooth line through one point per period. It never goes past the points.
+function smooth(points) {
+  const n = points.length, step = points[1][0] - points[0][0];
+  const rise = points.slice(1).map((p, i) => p[1] - points[i][1]);
+  const slope = points.map((_, i) => i && i < n - 1 && rise[i - 1] * rise[i] > 0 ? 2 * rise[i - 1] * rise[i] / (rise[i - 1] + rise[i]) : 0);
+  return `M${points[0]}` + rise.map((_, i) => {
+    const [x0, y0] = points[i], [x1, y1] = points[i + 1];
+    return `C${x0 + step / 3},${y0 + slope[i] / 3} ${x1 - step / 3},${y1 - slope[i + 1] / 3} ${x1},${y1}`;
+  }).join("");
+}
+
+const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let ends = []; // where each strip's line ended last time
+
+function drawLive(glide) {
+  const box = $("live"), width = box.clientWidth, height = box.clientHeight, right = width - RIGHT;
+  if (width < 50 || height < 50) return;
+  const slot = (right - LEFT) / (WINDOW - 1), x = i => LEFT + (WINDOW - history.length + i) * slot;
+  const strips = data.firms.length + 1, tall = (height - 20) / (strips - 0.2), floor = height - 20;
+  let still = `<text x="${width}" y="${height - 4}" text-anchor="end">Period</text>`, moving = "", tags = "";
+  history.forEach((h, i) => {
+    if (h.period % 10 === 0 && i > 1) moving += `<line x1="${x(i)}" x2="${x(i)}" y1="0" y2="${floor}" stroke="#fff" opacity="0.04"/><text x="${x(i)}" y="${height - 4}" text-anchor="middle">${h.period}</text>`;
+    if (h.force) moving += `<rect x="${x(i) - 9}" y="0" width="18" height="${floor}" rx="9" fill="url(#force)"/>`;
+  });
+
+  const strip = (k, name, stroke, low, high, marks, value, print) => {
+    const joint = k === strips - 1, top = tall * k + 30, bottom = tall * k + (joint ? tall * 0.8 : tall) - 10;
+    const y = v => bottom - (v - low) / (high - low) * (bottom - top), last = y(value(state)), middle = right + 13 + (RIGHT - 13) / 2;
+    still += `<text class="name" x="${LEFT}" y="${tall * k + 16}">${esc(name)}</text>`;
+    for (const [word, v] of marks) still += `<line x1="${LEFT}" x2="${right}" y1="${y(v)}" y2="${y(v)}" stroke="#fff" opacity="0.28" stroke-dasharray="1 5" stroke-linecap="round"/>`;
+    still += `<text x="${right}" y="${tall * k + 16}" text-anchor="end">Dotted lines: ${marks.map(([word, v]) => `${word} ${print(v)}`).join(", ")}</text>`;
+    const line = smooth(history.map((h, i) => [x(i), y(value(h.state))]));
+    moving += `<path d="${line}V${bottom + 4}H${x(0)}Z" fill="url(#fade-${k})"/><path d="${line}" fill="none" stroke="${stroke}" stroke-width="2.25" stroke-linecap="round" filter="url(#glow)"/>`;
+    tags += `<g data-end="${last}"><circle cx="${right}" cy="${last}" r="9" fill="${stroke}" opacity="0.22"/><circle cx="${right}" cy="${last}" r="4" fill="${stroke}" stroke="#fff" stroke-width="1.5"/>`
+      + `<rect x="${right + 13}" y="${last - 11}" width="${RIGHT - 13}" height="22" rx="11" fill="${stroke}"/><text class="tag" x="${middle}" y="${last + 4}" text-anchor="middle"${joint ? ` style="fill:#10141d"` : ""}>${print(value(state))}</text></g>`;
+  };
+  data.firms.forEach((name, firm) => {
+    const menu = data.menus[firm];
+    strip(firm, `Agent for ${name}`, color(firm), menu[0], menu[menu.length - 1], [["competitive", data.nash[firm]], ["cartel", data.cartel[firm]]], s => priceOf(s, firm), show);
+  });
+  const profits = history.map(h => data.profit[h.state]);
+  strip(strips - 1, "Profit of all agents together", "var(--ink)", Math.min(0, ...profits) - 0.05, Math.max(1, ...profits) + 0.05, [["competitive", 0], ["cartel", 1]], s => data.profit[s], percent);
+
+  let lines = null, at = 0;
+  if (pointer !== null) {
+    const h = history[Math.round((pointer - box.getBoundingClientRect().left - x(0)) / slot)];
+    if (h) {
+      at = x(history.indexOf(h));
+      still += `<line x1="${at}" x2="${at}" y1="0" y2="${floor}" stroke="#fff" opacity="0.35"/>`;
+      lines = [`Period ${h.period}${h.force ? ", price forced" : ""}`, ...data.firms.map((n, f) => `${n} ${show(priceOf(h.state, f))}`), `Profit ${percent(data.profit[h.state])}`];
+    }
+  }
+  const fades = [...data.firms.map((_, f) => color(f)), "var(--ink)"].map((c, k) => `<linearGradient id="fade-${k}" x2="0" y2="1"><stop stop-color="${c}" stop-opacity="0.34"/><stop offset="1" stop-color="${c}" stop-opacity="0"/></linearGradient>`).join("");
+  box.innerHTML = `<svg role="img" aria-label="Prices of the agents and their joint profit in recent periods. The list of price changes has the same prices."><defs>${fades}`
+    + `<linearGradient id="force" x2="0" y2="1"><stop stop-color="var(--act)" stop-opacity="0.5"/><stop offset="1" stop-color="var(--act)" stop-opacity="0.06"/></linearGradient>`
+    + `<filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="${width}" height="${height}"><feGaussianBlur stdDeviation="5" result="soft"/><feComponentTransfer in="soft" result="dim"><feFuncA type="linear" slope="0.6"/></feComponentTransfer><feMerge><feMergeNode in="dim"/><feMergeNode in="SourceGraphic"/></feMerge></filter>`
+    + `<clipPath id="view"><rect x="${LEFT - 2}" width="${right - LEFT + 2}" height="${height}"/></clipPath></defs>${still}<g clip-path="url(#view)"><g id="moving">${moving}</g></g>${tags}</svg>`;
+  const groups = [...box.querySelectorAll("[data-end]")], now = groups.map(g => Number(g.dataset.end));
+  if (glide && !calm) { // the chart slides left by one period, and the end points follow
+    const timing = { duration: Math.min(speed * 0.9, 420), easing: "cubic-bezier(0.3, 0, 0.2, 1)" };
+    $("moving").animate([{ transform: `translateX(${slot}px)` }, { transform: "none" }], timing);
+    groups.forEach((g, k) => { if (ends[k] !== undefined) g.animate([{ transform: `translateY(${ends[k] - now[k]}px)` }, { transform: "none" }], timing); });
+  }
+  ends = now;
+  if (lines) tip(box, at, lines);
+}
+
+function tip(box, x, lines) {
+  const element = document.createElement("div");
+  element.className = "tip";
+  element.textContent = lines.join("\n");
+  box.append(element);
+  element.style.left = `${x + 14 + element.offsetWidth > box.clientWidth ? x - 14 - element.offsetWidth : x + 14}px`;
+}
+
+function draw(glide) { drawLive(glide); drawLadders(); drawTape(); }
+
+// ---- All trained groups of this market, as dots from competitive (0) to cartel (1)
+function drawDots(chosen) {
+  const width = $("dots").clientWidth, x = g => 8 + Math.min(1, Math.max(0, g)) * (width - 16), piles = {};
+  $("dots-title").innerHTML = `All ${data.gains.length} groups here, average <b>${percent(data.gains.reduce((a, b) => a + b) / data.gains.length)}</b>`;
+  const dots = data.gains.map((g, i) => {
+    const pile = Math.round(x(g) / 8);
+    piles[pile] = (piles[pile] || 0) + 1;
+    return { i, svg: `<circle cx="${x(g)}" cy="${34 - (piles[pile] - 1) * 6}" r="${i === chosen ? 5 : 3.5}" fill="${i === chosen ? "var(--act)" : "var(--ink-2)"}"><title>Group ${i + 1}: ${percent(g)}</title></circle>` };
+  });
+  dots.sort((a, b) => (a.i === chosen) - (b.i === chosen));
+  $("dots").innerHTML = `<svg role="img" aria-label="Profit of every group, from competitive to cartel"><line x1="8" x2="${width - 8}" y1="39" y2="39" stroke="#fff" opacity="0.14" stroke-linecap="round" stroke-width="2"/>${dots.map(d => d.svg).join("")}<text x="8" y="51">Competitive</text><text x="${width - 8}" y="51" text-anchor="end">Cartel</text></svg>`;
+}
+
+// ---- Real data
+let realPointer = null;
+function drawReal() {
+  $("real-title").textContent = data.industry === "fuel" ? "Real daily prices" : "Real share of orders filled";
+  data.industry === "fuel" ? drawFuel() : drawFinance();
+}
+
+function drawFinance() {
+  $("quotes").innerHTML = "";
+  const reports = data.real.reports;
+  $("real-body").innerHTML = `<div class="split">${reports.map((r, i) => `<i style="flex:${r.share};background:${color(i)}"></i>`).join("")}</div><div class="firms">`
+    + reports.map((r, i) => `<div><span class="dim"><i class="dot" style="background:${color(i)}"></i>${esc(data.firms[i])}</span><strong>${percent(r.share)}</strong><dl><dt>Shares filled</dt><dd>${many(r.shares)}</dd><dt>Spread charged</dt><dd>${r.spread.toFixed(2)}</dd><dt>Left after a minute</dt><dd>${r.margin.toFixed(2)}</dd></dl></div>`).join("") + "</div>";
+}
+
+function drawFuel() {
+  const { days, prices, cost } = data.real, box = $("real-body"), width = box.clientWidth, height = box.clientHeight;
+  if (width < 50 || height < 50) return;
+  const right = width - RIGHT, bottom = height - 20, last = values => values.filter(p => p !== null).slice(-2);
+  $("quotes").innerHTML = data.firms.map((name, i) => {
+    const [before, now] = last(prices[i]), change = now - before;
+    return `<span><i class="dot" style="background:${color(i)}"></i>${esc(name)} <b>${now.toFixed(1)} ${change > 0 ? "▲" : change < 0 ? "▼" : "="}${Math.abs(change).toFixed(1)}</b></span>`;
+  }).join("") + `<span class="dim">Wholesale <b>${cost[cost.length - 1].toFixed(1)}</b></span><span class="dim">on ${new Date(days[days.length - 1] + "T12:00").toLocaleDateString("en", { day: "numeric", month: "short" })}</span>`;
+  const all = [...prices.flat().filter(p => p !== null), ...cost], range = Math.max(...all) - Math.min(...all);
+  const step = range > 80 ? 40 : range > 40 ? 20 : 10, low = Math.floor(Math.min(...all) / step) * step, high = Math.ceil(Math.max(...all) / step) * step;
+  const x = i => LEFT + (i + 0.5) / days.length * (right - LEFT), y = p => bottom - (p - low) / (high - low) * (bottom - 8);
+  let svg = "";
+  for (let p = low; p <= high; p += step) svg += `<line x1="${LEFT}" x2="${right}" y1="${y(p)}" y2="${y(p)}" stroke="#fff" opacity="0.07"/><text x="${right + 8}" y="${y(p) + 4}">${p}</text>`;
+  days.forEach((day, i) => {
+    if (/-(01|15)$/.test(day)) svg += `<text x="${x(i)}" y="${height - 4}" text-anchor="${i < 3 ? "start" : "middle"}">${new Date(day + "T12:00").toLocaleDateString("en", { day: "numeric", month: "short" })}</text>`;
+  });
+  const path = values => values.map((p, i) => p === null ? "" : `${i && values[i - 1] !== null ? "L" : "M"}${x(i)},${y(p)}`).join("");
+  svg += `<path d="${path(cost)}" fill="none" stroke="var(--ink-2)" stroke-width="1.5" stroke-dasharray="1 5" stroke-linecap="round"/>`;
+  prices.forEach((values, firm) => { svg += `<path d="${path(values)}" fill="none" stroke="${color(firm)}" stroke-width="2" stroke-linejoin="round"/>`; });
+  const i = realPointer === null ? -1 : Math.floor((realPointer - box.getBoundingClientRect().left - LEFT) / (right - LEFT) * days.length);
+  if (days[i]) svg += `<line x1="${x(i)}" x2="${x(i)}" y1="0" y2="${bottom}" stroke="#fff" opacity="0.35"/>`;
+  box.innerHTML = `<svg role="img" aria-label="Real daily prices of ${data.firms.map(esc).join(", ")} and the wholesale cost">${svg}</svg>`;
+  if (days[i]) tip(box, x(i), [days[i], ...data.firms.map((n, f) => `${n} ${prices[f][i] === null ? "no price" : prices[f][i].toFixed(1)}`), `Wholesale ${cost[i].toFixed(1)}`]);
+}
+
+// ---- Controls
+function run(on) {
+  clearInterval(timer);
+  timer = on ? setInterval(() => tick(), speed) : null;
+  $("play").textContent = on ? "Pause" : "Play";
+}
+function setFollow(on) { follow = on; $("follow").setAttribute("aria-pressed", on); }
+const stay = () => setFollow(false); // you are looking at this market
+document.querySelectorAll("[data-industry]").forEach(b => { b.onclick = () => { industry = b.dataset.industry; if (info) { fillList(); openNewest(); } }; });
+document.querySelectorAll("[data-speed]").forEach(b => { b.onclick = () => { speed = Number(b.dataset.speed); press(document.querySelectorAll("[data-speed]"), o => o === b); if (timer) run(true); }; });
+$("follow").onclick = () => { setFollow(!follow); if (follow) openNewest(); };
+$("play").onclick = () => run(!timer);
+$("step").onclick = () => { stay(); run(false); tick(); };
+document.addEventListener("keydown", event => {
+  if (!data || event.metaKey || event.ctrlKey || event.altKey) return;
+  const group = $("groups").children[Number(event.key) - 1];
+  if (event.key === " " && event.target.tagName !== "BUTTON") { event.preventDefault(); $("play").click(); }
+  else if (event.key.toLowerCase() === "s") $("step").click();
+  else if (group) group.click();
+});
+$("live").onpointermove = e => { pointer = e.clientX; if (data) drawLive(); };
+$("live").onpointerleave = () => { pointer = null; if (data) drawLive(); };
+$("real-body").onpointermove = e => { if (data && data.industry === "fuel") { realPointer = e.clientX; drawFuel(); } };
+$("real-body").onpointerleave = () => { if (data && data.industry === "fuel") { realPointer = null; drawFuel(); } };
+new ResizeObserver(() => { if (data) { drawLive(); drawReal(); } }).observe($("live"));
+
+loadScript("status.js");
+setInterval(() => { loadScript("status.js"); showAge(); }, 10000);
+setInterval(() => { if (follow) openNewest(); }, 30000);
+run(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+</script>
+</body>
+</html>

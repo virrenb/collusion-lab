@@ -16,3 +16,8 @@ These files check that the code gives the right answers. Run them all with `pyte
 | `test_run_collusion_tests.py` | The averages and comparisons in the script. For example, simple competitive agents must never count as punishing. |
 | `test_replicate.py` | A trial run can't overwrite the full replication results. |
 | `test_live_view.py` | The web page replays the same strategies that were trained. |
+| `test_fuel.py` | Price cycles on made-up prices with a known answer, markets that have the real prices as competitive prices, and downloads that fail or stop halfway. |
+| `test_dealers.py` | Reading the trading firms' reports, and markets that have the real market shares. |
+| `test_database.py` | Loading a file twice adds nothing, and saved agents come back identical. |
+| `test_train_on_real_markets.py` | Which firms make up a market, that finished markets are skipped, and that training stops on time. |
+| `test_market_view.py` | The page for real markets shows the right prices and the trained strategies. |

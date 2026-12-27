@@ -15,7 +15,7 @@ Saves one row per session and firm in results/collusion_tests.csv.
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
-from functools import cache
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
@@ -30,7 +30,7 @@ from collusion_lab.deviation import (
 )
 from collusion_lab.metrics import profit_gain
 from collusion_lab.qlearning import loop_from, next_states
-from collusion_lab.sessions import baseline, baseline_setting, trained_sessions
+from collusion_lab.sessions import baseline, baseline_setting, tables, trained_sessions
 
 SESSIONS = 1000
 STANDARD_ERRORS = 3
@@ -42,27 +42,29 @@ TARGETS = {
 }
 
 
-@cache  # once per worker process
-def best_replier_moves(n_firms):
+@lru_cache(4)  # once per market in each worker process
+def best_replier_moves(setting):
     """Return the state that follows each state if every firm is a best replier."""
-    _, profits, _, n_prices = baseline(n_firms)
+    _, profits, _, n_prices = tables(setting)
     return next_states(best_repliers(profits, n_prices), n_prices)
 
 
 def measure(job):
-    """Run every deviation test on one session. Return one row per firm."""
-    n_firms, number, best, state = job
-    market, profits, prices, n_prices = baseline(n_firms)
+    """Run every deviation test on one session, in any market. Return one row per firm."""
+    setting, number, best, state = job
+    n_firms = len(setting.a)
+    market, profits, prices, n_prices = tables(setting)
     best = best.astype(np.int64)
     follow = next_states(best, n_prices)
     cycle = loop_from(follow, int(state))
     usual = follow[cycle]
-    moves = best_replier_moves(n_firms)
-    # The menu position closest to the cartel price, for the forced rise.
-    menu = np.unique(prices[:, 0])
-    cartel = np.abs(menu - market.monopoly_prices()[0]).argmin()
+    moves = best_replier_moves(setting)
+    cartel_prices = market.monopoly_prices()
     rows = []
     for firm in range(n_firms):
+        # The menu position closest to the cartel price, for the forced rise.
+        menu = np.unique(prices[:, firm])
+        cartel = np.abs(menu - cartel_prices[firm]).argmin()
         own = best[firm, cycle]
         reply = static_best_reply(profits, n_prices, usual, firm)
         tests = {
@@ -75,7 +77,7 @@ def measure(job):
             "fixed": np.maximum(own - STEPS, 0),
             "rise": np.maximum(own, cartel),  # firms above it already stay put
         }
-        row = {"n_firms": n_firms, "session": number, "firm": firm + 1}
+        row = {"n_firms": n_firms, "session": number, "firm": firm + 1, "loop": len(cycle)}
         rivals = [i for i in range(n_firms) if i != firm]
         for name, choices in tests.items():
             result = force_price(best, profits, prices, n_prices, cycle, firm, choices)
@@ -174,7 +176,7 @@ def main():
     everything = []
     for n_firms, targets in TARGETS.items():
         trained = trained_sessions(baseline_setting(n_firms), sessions, results)
-        jobs = [(n_firms, k, trained.best[k], trained.state[k]) for k in range(sessions)]
+        jobs = [(baseline_setting(n_firms), k, trained.best[k], trained.state[k]) for k in range(sessions)]
         with ProcessPoolExecutor() as pool:
             parts = pool.map(measure, jobs, chunksize=10)
             rows = pd.DataFrame(row for part in parts for row in part)

@@ -1,6 +1,6 @@
 # Scripts
 
-These are the programs you run. Each uses the toolkit in `src/collusion_lab` and saves its output in `results/`, which is created on your computer and is not on GitHub. Run them from the main project folder.
+These are the programs you run. Each uses the toolkit in `src/collusion_lab` and saves its output in `results/`, or in `data/` for the real markets. Both are created on your computer and are not on GitHub. Run them from the main project folder.
 
 | File | What it does | What it saves |
 |---|---|---|
@@ -11,4 +11,16 @@ These are the programs you run. Each uses the toolkit in `src/collusion_lab` and
 | `make_live_view.py` | Trains a few pairs of agents and builds a web page where you can watch them set prices and force one to change its price. | `live_view.html` |
 | `live_view.html` | The empty template for that page. Opening it directly shows no data; run `make_live_view.py` first. | |
 
-The first two can take a while the first time, because they train all the agents. After that they reuse the saved ones. Add `--sessions 20` for a quick trial. Trial results go in their own file, so they can't replace the full ones.
+For markets built from real data, run these in order, for fuel, stock trading or both:
+
+| File | What it does | What it saves |
+|---|---|---|
+| `fetch_fuel_prices.py` | Downloads the daily price of every fuel station in Western Australia, and the wholesale prices. | files in `data/raw/` |
+| `fetch_trading_firms.py` | Downloads the monthly reports of firms that fill small investors' stock orders. | files in `data/raw_finance/` |
+| `build_fuel_database.py` | Puts the fuel prices in a database and measures every price cycle. | `data/market.db` |
+| `build_finance_database.py` | Puts the reports in a database, and tests how well the model explains each firm's market share. | `data/finance.db` |
+| `train_on_real_markets.py` | Builds a market from each suburb or stock, trains agents in it until a set time, and runs the collusion tests on them. It continues where it stopped. | the agents and results, in the same databases |
+| `make_market_view.py` | Builds a web page that shows the trained agents next to the real data they were set up with. | `market_view/index.html` |
+| `market_view.html` | The empty template for that page. | |
+
+`replicate_calvano.py` and `run_collusion_tests.py` can take a while the first time, because they train all the agents. After that they reuse the saved ones. Add `--sessions 20` for a quick trial. Trial results go in their own file, so they can't replace the full ones.

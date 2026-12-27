@@ -7,9 +7,10 @@ from run_collusion_tests import SESSIONS, file_name, measure, meet_strangers, re
 from collusion_lab.deviation import best_repliers
 from collusion_lab.grid import grid_equilibria
 from collusion_lab.metrics import profit_gain
-from collusion_lab.sessions import Trained, baseline
+from collusion_lab.sessions import Trained, baseline, baseline_setting
 from collusion_lab.simulate import FixedStrategy, play
 
+BASE = baseline_setting(2)
 MARKET, PROFITS, PRICES, M = baseline(2)
 
 
@@ -26,7 +27,7 @@ def test_best_repliers_never_count_as_punishing():
     """Measured against themselves, they react exactly as much as expected."""
     simple = best_repliers(PROFITS, M)
     states = grid_equilibria(PROFITS, M)
-    rows = pd.DataFrame(row for s in states for row in measure((2, int(s), simple, s)))
+    rows = pd.DataFrame(row for s in states for row in measure((BASE, int(s), simple, s)))
     assert (rows["cut_push"] == 0).all()  # the published cut doesn't move them
     assert (rows["fixed_push"] < 0).all()
     assert (rows["rise_push"] > 0).all()
@@ -43,7 +44,7 @@ def test_grim_trigger_reacts_more_than_best_repliers():
     start = high * M + high
     best = np.zeros((2, M * M), dtype=np.uint8)
     best[:, start] = high
-    rows = pd.DataFrame(measure((2, 0, best, start)))
+    rows = pd.DataFrame(measure((BASE, 0, best, start)))
     trained, expected = reaction(rows, "fixed")
     fall = PRICES[start, 0] - PRICES[0, 0]
     pushed = PRICES[start, 0] - PRICES[(high - 2) * M + high, 0]
@@ -55,7 +56,7 @@ def test_grim_trigger_reacts_more_than_best_repliers():
 
 def test_rises_never_push_down_and_cuts_never_push_up():
     trained = random_sessions(20)
-    rows = pd.DataFrame(row for k in range(20) for row in measure((2, k, trained.best[k], trained.state[k])))
+    rows = pd.DataFrame(row for k in range(20) for row in measure((BASE, k, trained.best[k], trained.state[k])))
     assert (rows["rise_push"] >= 0).all()
     assert (rows["fixed_push"] <= 0).all()
     assert (rows["full_plan"] >= rows["one_change"] - 1e-9).all()

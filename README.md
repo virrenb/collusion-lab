@@ -197,7 +197,17 @@ Two things learned while building it:
 - About a third of the suburb markets don't fit the model, mostly because the brands' margins are too different, or because a station sold below the wholesale price on average. They are left out, and the reason is saved.
 - Working out trading firms' market shares from their profit margins failed. It could be tried in 1,498 of 10,634 cases (one stock in one month). There the average error was 0.181. Guessing that all firms are equally big gives 0.059. The stock markets therefore use the real shares, a choice made after seeing that result.
 
-The results of this part haven't been analysed yet.
+First results, from 3,303 markets with 20 sessions each. In all of them, 20% of buyers are assumed to buy from none of the firms:
+
+| | Fuel, 2 firms | Fuel, 3 firms | Stocks, 2 firms | Stocks, 3 firms |
+|---|---|---|---|---|
+| Markets | 846 | 541 | 456 | 1,460 |
+| Average profit gain | 0.78 | 0.71 | 0.84 | 0.72 |
+| Rivals' change per unit of a two-step cut: trained / best repliers | 2.51 / 0.24 | 1.68 / 0.10 | 2.78 / 0.24 | 1.77 / 0.11 |
+
+Agents learn high prices in these markets too, and react to cuts far more strongly than best repliers would. Profit gains are lowest, down to 0.26, in two-firm fuel markets where one firm is much bigger than the other. The stock markets all come from October 2026. The fuel markets come from only 104 suburbs, repeated over several quarters, so they are not independent of each other.
+
+For 466 fuel markets, the assumption was also changed from 20% to 10% of buyers. The profit gain moved by 0.04 on average, up with two firms and down with three.
 
 ## Try it yourself
 
@@ -333,7 +343,7 @@ The exact Nash price is not on the baseline price grid, so agents that compete f
 - The reaction to a forced cut matches the paper for 2 firms, but not for 3 and 4 (see above).
 - "No single change pays" is weaker than a best response: it assumes the firm goes back to its old strategy afterwards. Changing the whole strategy would pay in almost every session.
 - New opponents are tested with learning switched off. In the paper's version they keep learning.
-- The real markets rest on assumptions: that real averages are competitive, and that a fixed share of buyers (20% at first, then also 10% and 30%) buys from none of the firms.
+- The real markets rest on assumptions: that real averages are competitive, and that a fixed share of buyers (20%, or 10% in some of the fuel markets) buys from none of the firms.
 - Each firm sells one product and has unlimited capacity.
 - `profit_gain` raises a `ValueError` when Nash and cartel profits are almost equal, because the index would be rounding noise.
 
@@ -366,7 +376,7 @@ Each folder has its own page that explains every file in it.
 - [x] Replication of the average profit gains in Calvano et al. (2020)
 - [x] Published collusion tests: price level, forced price cuts and rises, best deviation, new opponents
 - [x] Markets built from real fuel prices and stock-order reports
-- [ ] Results for those real markets
+- [x] First results for those real markets
 - [ ] False-alarm and miss rates on agents with known behaviour
 
 ## Glossary

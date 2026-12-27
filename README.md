@@ -333,7 +333,7 @@ The exact Nash price is not on the baseline price grid, so agents that compete f
 - The reaction to a forced cut matches the paper for 2 firms, but not for 3 and 4 (see above).
 - "No single change pays" is weaker than a best response: it assumes the firm goes back to its old strategy afterwards. Changing the whole strategy would pay in almost every session.
 - New opponents are tested with learning switched off. In the paper's version they keep learning.
-- The real markets rest on assumptions: that real averages are competitive, and that a fixed share of buyers (20% in the markets trained so far) buys from none of the firms.
+- The real markets rest on assumptions: that real averages are competitive, and that a fixed share of buyers (20% at first, then also 10% and 30%) buys from none of the firms.
 - Each firm sells one product and has unlimited capacity.
 - `profit_gain` raises a `ValueError` when Nash and cartel profits are almost equal, because the index would be rounding noise.
 

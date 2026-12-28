@@ -13,6 +13,9 @@ This folder is the core of the project: a simulated market, agents that learn to
 | `deviation.py` | The collusion tests. It forces one firm to change its price and measures how the rivals react, whether the change paid off, and how long prices take to settle. It also works out the most a firm could gain by changing its strategy. |
 | `fuel.py` | Reads real fuel prices, measures their cycles, and finds the market in which the real average prices would be the competitive ones. |
 | `dealers.py` | Reads trading firms' monthly reports, and finds the market in which their real market shares would be the competitive ones. |
+| `spreads.py` | What a stock dealer earns on an average order, when some traders know more than it does. |
+| `dealer_market.py` | A made-up market where stock dealers choose a half-spread instead of a price. Informed traders cost them money, so competitive half-spreads can be wide without any collusion. |
+| `dealer_sessions.py` | Trains agents in dealer markets that differ only in how much of the half-spread is lost to informed traders. |
 | `database.py` | Opens the databases for the real markets, and saves and loads the agents trained in them. |
 | `__init__.py` | Empty. It tells Python that this folder can be imported as `collusion_lab`. |
 

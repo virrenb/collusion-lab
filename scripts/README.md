@@ -20,7 +20,13 @@ For markets built from real data, run these in order, for fuel, stock trading or
 | `build_fuel_database.py` | Puts the fuel prices in a database and measures every price cycle. | `data/market.db` |
 | `build_finance_database.py` | Puts the reports in a database, and tests how well the model explains each firm's market share. | `data/finance.db` |
 | `train_on_real_markets.py` | Builds a market from each suburb or stock, trains agents in it until a set time, and runs the collusion tests on them. It continues where it stopped. | the agents and results, in the same databases |
-| `make_market_view.py` | Builds a web page that shows the trained agents next to the real data they were set up with. | `market_view/index.html` |
+| `make_market_view.py` | Builds a web page with a 3D map of every price combination, the trained agents and the real data they were set up with. Press F for a full-screen show. | `market_view/index.html` |
 | `market_view.html` | The empty template for that page. | |
+
+For the made-up dealer markets, no real data are needed:
+
+| File | What it does | What it saves |
+|---|---|---|
+| `train_dealers.py` | Trains agents that choose half-spreads in eight dealer markets and runs the collusion tests on them. Markets that fail the checks are kept with the reason. | `data/dealers.db` |
 
 `replicate_calvano.py` and `run_collusion_tests.py` can take a while the first time, because they train all the agents. After that they reuse the saved ones. Add `--sessions 20` for a quick trial. Trial results go in their own file, so they can't replace the full ones.

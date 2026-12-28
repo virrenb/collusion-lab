@@ -11,6 +11,9 @@ databases. The page shows two different things, and keeps them apart:
 real data: the stations' daily prices, or the trading firms' monthly reports
 trained agents: a replay of the first sessions of that market, not the best ones
 
+The map shows every combination of prices and where the agents' strategies lead.
+Press F for a full-screen show, in which price cuts happen by themselves.
+
 The agents were given a market built from averages of the real data. They never
 saw the daily prices, so the two pictures aren't supposed to look the same.
 """
@@ -35,6 +38,7 @@ PROJECT = Path(__file__).resolve().parents[1]
 FILES = {"fuel": "market.db", "finance": "finance.db"}
 TEMPLATE = Path(__file__).with_name("market_view.html")
 NEWEST = 30  # markets of each industry on the page
+PINNED = ("SPY", "VOO", "IVV")  # the S&P 500 funds are always on the page
 SESSIONS = 3  # sessions of each market on the page
 LETTERS = "abcdefghijklmnopqrstuvwxyz"
 
@@ -157,8 +161,16 @@ def update(databases, folder, now):
             " ORDER BY finished DESC, name LIMIT ?",
             (NEWEST,),
         ).fetchall()
+        pinned = []
+        for place in PINNED:
+            pinned += database.execute(
+                "SELECT name, suburb, quarter, finished, (SELECT AVG(value) FROM results"
+                " WHERE market = name AND measure = 'gain') FROM markets WHERE status = 'trained'"
+                " AND suburb = ? ORDER BY quarter DESC, name LIMIT 1",
+                (place,),
+            ).fetchall()
         markets = []
-        for name, place, period, finished, gain in newest:
+        for name, place, period, finished, gain in pinned + newest:
             path = folder / "markets" / file_name(name)
             wanted.add(path)
             if not path.exists() or datetime.fromtimestamp(path.stat().st_mtime) < datetime.fromisoformat(finished):
@@ -167,7 +179,8 @@ def update(databases, folder, now):
                 {"file": path.name, "name": name, "place": place, "period": period, "finished": finished, "gain": gain}
             )
         status["industries"][industry] = {
-            "trained": trained, "sessions": sessions, "agents": agents, "recent": recent, "markets": markets
+            "trained": trained, "sessions": sessions, "agents": agents, "recent": recent,
+            "pinned": markets[: len(pinned)], "markets": markets[len(pinned) :],
         }  # fmt: skip
     write(folder / "status.js", "onStatus", status)
     for path in folder.joinpath("markets").glob("*.js"):  # made by this script and no longer listed

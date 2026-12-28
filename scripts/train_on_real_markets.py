@@ -112,11 +112,11 @@ def train_market(setting, count):
     training.tables.cache_clear()  # thousands of markets would fill the memory
     if problems := training.check_setting(setting):
         return "rejected: " + "; ".join(problems), None, [], time.perf_counter() - start
-    rows = [training.train_one((setting, number)) for number in range(count)]
+    rows = [training.train_any(setting, number) for number in range(count)]
     trained = training.Trained(*(np.array(column) for column in zip(*rows)))
     if problems := training.check_trained(setting, trained):
         return "failed: " + "; ".join(problems), None, [], time.perf_counter() - start
-    market, _, prices, n_prices = training.tables(setting)
+    market, _, prices, n_prices = training.tables_of(setting)
     gain = profit_gain(market, prices)
     results = []
     for number in range(count):

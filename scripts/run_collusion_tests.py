@@ -30,7 +30,7 @@ from collusion_lab.deviation import (
 )
 from collusion_lab.metrics import profit_gain
 from collusion_lab.qlearning import loop_from, next_states
-from collusion_lab.sessions import baseline, baseline_setting, tables, trained_sessions
+from collusion_lab.sessions import baseline, baseline_setting, tables_of, trained_sessions
 
 SESSIONS = 1000
 STANDARD_ERRORS = 3
@@ -45,15 +45,15 @@ TARGETS = {
 @lru_cache(4)  # once per market in each worker process
 def best_replier_moves(setting):
     """Return the state that follows each state if every firm is a best replier."""
-    _, profits, _, n_prices = tables(setting)
+    _, profits, _, n_prices = tables_of(setting)
     return next_states(best_repliers(profits, n_prices), n_prices)
 
 
 def measure(job):
     """Run every deviation test on one session, in any market. Return one row per firm."""
     setting, number, best, state = job
-    n_firms = len(setting.a)
-    market, profits, prices, n_prices = tables(setting)
+    market, profits, prices, n_prices = tables_of(setting)
+    n_firms = market.n_firms
     best = best.astype(np.int64)
     follow = next_states(best, n_prices)
     cycle = loop_from(follow, int(state))

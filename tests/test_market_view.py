@@ -91,3 +91,22 @@ def test_trading_firms_reports_are_shown_as_filed():
         {"shares": 300, "spread": 5.0, "margin": 3.0, "share": 0.75},
         {"shares": 100, "spread": 4.0, "margin": 1.0, "share": 0.25},
     ]
+
+
+def test_pinned_places_stay_on_the_page_with_their_latest_period(database, tmp_path, monkeypatch):
+    monkeypatch.setattr(view, "NEWEST", 0)
+    assert view.update({"fuel": database}, tmp_path, datetime.now())["industries"]["fuel"]["pinned"] == []
+    assert list(tmp_path.joinpath("markets").iterdir()) == []
+    monkeypatch.setattr(view, "PINNED", ("HERE", "NOWHERE"))
+    [pinned] = view.update({"fuel": database}, tmp_path, datetime.now())["industries"]["fuel"]["pinned"]
+    assert (pinned["name"], pinned["period"]) == (NAME, "2024Q1")
+    assert (tmp_path / "markets" / pinned["file"]).exists()
+    with database:
+        columns = "code, suburb, '2023Q4', firms, prices, cost, outside_share, setting, status, finished, seconds"
+        database.execute(f"INSERT INTO markets SELECT 'older', {columns} FROM markets")
+    try:
+        [pinned] = view.update({"fuel": database}, tmp_path, datetime.now())["industries"]["fuel"]["pinned"]
+        assert pinned["name"] == NAME
+    finally:
+        with database:
+            database.execute("DELETE FROM markets WHERE name = 'older'")

@@ -7,16 +7,16 @@
 <style>
 :root {
   color-scheme: dark;
-  --ground: #080b12; --rule: rgb(255 255 255 / 0.08); --lift: rgb(255 255 255 / 0.07);
+  --ground: #070a14; --rule: rgb(255 255 255 / 0.08); --lift: rgb(255 255 255 / 0.07);
   --ink: #f3f6fb; --ink-2: #98a2b5; --act: #ffb84d;
   --firm-1: #338ced; --firm-2: #e76624; --firm-3: #00a888;
+  --sign: "DIN Alternate", "Bahnschrift", "Roboto Condensed", sans-serif; /* the lettering of road signs and petrol price boards */
   --text: -apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }
-body { margin: 0; color: var(--ink); font: 400 13px/1.4 var(--text); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
-  background: radial-gradient(900px 480px at 62% -180px, rgb(51 140 237 / 0.26), transparent 70%), radial-gradient(700px 420px at 4% 108%, rgb(0 168 136 / 0.14), transparent 70%), var(--ground); background-attachment: fixed; }
+body { margin: 0; color: var(--ink); background: var(--ground); font: 400 13px/1.4 var(--text); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 h1, h2, h3, p { margin: 0; }
-h1 { font-size: 26px; font-weight: 650; letter-spacing: -0.022em; line-height: 1.15; }
+h1 { font: 700 38px/1 var(--sign); letter-spacing: -0.01em; }
 h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
 b { font-weight: 600; color: var(--ink); }
 .dim { color: var(--ink-2); }
@@ -28,13 +28,14 @@ button[aria-pressed="true"] { background: rgb(255 255 255 / 0.15); color: var(--
 #play:hover { background: #fff; }
 :focus-visible { outline: 2px solid var(--act); outline-offset: 2px; }
 
-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 26px; padding: 18px 22px 14px; }
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 26px; padding: 16px 22px 12px; }
+header b { font: 700 19px/1 var(--sign); }
 header .live { margin-left: auto; }
 .lamp { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ink-2); margin-right: 8px; }
 .lamp.on { background: #37d6a5; animation: breathe 2.4s ease-in-out infinite; }
 @keyframes breathe { 50% { box-shadow: 0 0 0 6px rgb(55 214 165 / 0.16); } }
-.desk { display: grid; gap: 12px; padding: 0 14px; grid-template-columns: minmax(0, 1fr); }
-.panel { background: linear-gradient(rgb(255 255 255 / 0.055), rgb(255 255 255 / 0.02) 140px), rgb(17 21 31 / 0.86); border-radius: 18px; box-shadow: inset 0 1px rgb(255 255 255 / 0.07), 0 18px 40px rgb(0 0 0 / 0.28); padding: 14px 16px; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.desk { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--rule); }
+.panel { padding: 14px 18px; min-width: 0; min-height: 0; display: flex; flex-direction: column; border-bottom: 1px solid var(--rule); }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 8px; }
 .bar .push { margin-left: auto; }
 #watch .bar { gap: 4px; }
@@ -62,7 +63,7 @@ svg text.tag { fill: #fff; font-size: 12px; font-weight: 600; }
 /* Price ladders */
 #ladders { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
 .ladder h3 { font-size: 12px; font-weight: 500; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ladder .now { font-size: 23px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.25; display: block; }
+.ladder .now { font: 700 30px/1.15 var(--sign); display: block; }
 .rungs { position: relative; margin-top: 6px; padding: 4px; border-radius: 13px; background: rgb(255 255 255 / 0.04); }
 .rungs button { position: relative; display: block; width: 100%; height: 21px; min-height: 0; padding: 0 9px; border-radius: 7px; text-align: right; font-size: 12px; line-height: 21px; transition: background 0.25s, box-shadow 0.25s, color 0.15s; }
 .rungs button i { position: absolute; left: 7px; top: 9px; height: 3px; border-radius: 3px; opacity: 0.85; transition: width 0.3s; }
@@ -83,36 +84,67 @@ tr.forced td:last-child { border-radius: 0 8px 8px 0; }
 #dots { height: 54px; flex: none; }
 
 /* Trading firms' reports */
-.split { display: flex; gap: 3px; height: 10px; margin: 4px 0 14px; }
-.split i { border-radius: 5px; }
-.firms { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 28px; }
-.firms strong { display: block; font-size: 24px; font-weight: 650; letter-spacing: -0.02em; line-height: 1.3; }
-.firms dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 6px 0 0; }
-.firms dt { color: var(--ink-2); }
-.firms dd { margin: 0; text-align: right; font-weight: 500; }
+.split { display: flex; gap: 3px; height: 10px; margin: 8px 0 10px; }
+.split i { border-radius: 2px; }
+#real-body table { font-size: 13px; }
+#real-body td { padding: 6px; color: var(--ink); }
+#real-body td b { font: 700 20px/1 var(--sign); }
+#real-body th { white-space: normal; vertical-align: bottom; }
+
+/* Map of every combination of prices */
+#map { position: relative; padding: 0; height: 460px; order: -3; overflow: hidden; }
+#map canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; }
+#map canvas:active { cursor: grabbing; }
+#map .bar { position: relative; padding: 14px 18px 0; pointer-events: none; }
+#map .bar > * { pointer-events: auto; }
+#key { position: absolute; left: 18px; bottom: 14px; max-width: 250px; font-size: 12px; pointer-events: none; }
+#key i { display: block; height: 6px; border-radius: 3px; margin: 8px 0 3px; background: linear-gradient(90deg, #3d4fb8, #8b5be0 35%, #f0719b 68%, #ffe9b8); }
+#key span { display: flex; justify-content: space-between; }
+#said { display: none; }
+@media (max-width: 700px) { #key-text { display: none; } }
+
+/* Show mode: the map fills the screen and price cuts happen by themselves */
+#ticker { display: none; }
+body.show { overflow: hidden; }
+body.show header { position: fixed; z-index: 2; inset: 0 0 auto 0; pointer-events: none; padding: 26px 34px; }
+body.show h1 { font-size: 68px; width: 100%; }
+body.show #watch, body.show #trade, body.show #real, body.show footer, body.show #map h2 { display: none; }
+body.show .desk { display: block; border: 0; }
+body.show #map { position: fixed; inset: 0 0 40px 0; height: auto; border: 0; }
+body.show #map .bar { position: absolute; right: 16px; top: 8px; z-index: 3; }
+body.show #key { left: 34px; bottom: 26px; }
+body.show #agents { position: fixed; z-index: 1; right: 22px; bottom: 58px; width: min(440px, 40vw); height: min(400px, 48vh); border: 0; background: rgb(7 10 20 / 0.82); }
+body.show #agents .bar { display: none; }
+body.show #said { display: block; position: absolute; left: 34px; top: 148px; width: min(430px, 36vw); font: 700 25px/1.25 var(--sign); pointer-events: none; text-wrap: balance; }
+body.show #said.hot { color: var(--act); }
+body.show #ticker { display: flex; align-items: center; position: fixed; inset: auto 0 0 0; height: 40px; overflow: hidden; white-space: nowrap; border-top: 1px solid var(--rule); background: var(--ground); z-index: 2; }
+#ticker p { flex: none; z-index: 1; background: var(--ground); padding: 0 18px 0 34px; line-height: 39px; }
+#ticker div { display: flex; flex: none; animation: roll 90s linear infinite; }
+#ticker span { padding-right: 34px; }
+#ticker b { font: 700 16px/1 var(--sign); margin-left: 7px; }
+@keyframes roll { to { transform: translateX(-50%); } }
 
 footer { padding: 12px 22px 14px; font-size: 12px; }
 kbd { font: 500 11px var(--text); background: var(--lift); border-radius: 5px; padding: 2px 6px; }
 
 #watch { height: 380px; }
-#agents { height: 580px; order: -2; }
+#agents { height: 480px; order: -2; }
 #real { height: 340px; }
 #trade { order: -1; }
 .reports #real { height: auto; }
 .reports #real-body { flex: none; }
 @media (max-width: 1079px) { #trade .rungs button { height: 26px; line-height: 26px; } #trade .rungs button i { top: 12px; } }
-@media (max-width: 640px) { .firms { grid-auto-flow: row; } }
 @media (min-width: 1080px) {
-  .desk { grid-template: minmax(0, 3fr) minmax(0, 2fr) / 250px minmax(0, 1fr) 344px; height: max(670px, calc(100vh - 136px)); }
-  .desk.reports { grid-template-rows: minmax(0, 1fr) auto; }
+  .desk { grid-template: minmax(0, 1.35fr) minmax(0, 1fr) / 232px minmax(0, 1fr) minmax(0, 1fr) 318px; height: max(690px, calc(100vh - 128px)); }
   #tape { max-height: none; }
-  #watch, #agents, #real, #trade { height: auto; min-height: 0; order: 0; }
-  #watch { grid-area: 1 / 1 / 3 / 2; }
-  #agents { grid-area: 1 / 2; }
-  #real { grid-area: 2 / 2; }
-  #trade { grid-area: 1 / 3 / 3 / 4; }
+  #watch, #agents, #map, #real, #trade, .reports #real { height: auto; min-height: 0; order: 0; }
+  #watch { grid-area: 1 / 1 / 3 / 2; border-right: 1px solid var(--rule); }
+  #map { grid-area: 1 / 2 / 2 / 4; }
+  #agents { grid-area: 2 / 2; border-right: 1px solid var(--rule); }
+  #real { grid-area: 2 / 3; }
+  #trade { grid-area: 1 / 4 / 3 / 5; border-left: 1px solid var(--rule); }
 }
-@media (prefers-reduced-motion: reduce) { *, .lamp.on, #list .new { animation: none; transition: none; } }
+@media (prefers-reduced-motion: reduce) { *, .lamp.on, #list .new, #ticker div { animation: none; transition: none; } }
 </style>
 </head>
 <body>
@@ -127,7 +159,7 @@ kbd { font: 500 11px var(--text); background: var(--lift); border-radius: 5px; p
   <section class="panel" id="watch" aria-label="Newest trained markets">
     <div class="bar">
       <div class="group" role="group" aria-label="Industry"><button data-industry="finance">Stocks</button><button data-industry="fuel">Fuel</button></div>
-      <button id="follow" class="push" aria-pressed="true" title="Open the newest market every 30 seconds">Follow new</button>
+      <button id="follow" class="push" aria-pressed="true" title="Open the newest market every 30 seconds">Follow</button>
     </div>
     <div class="bar dim"><span>Newest markets</span><span class="push" title="0% is competitive profit, 100% is cartel profit">Way to cartel</span></div>
     <ul id="list"></ul>
@@ -135,14 +167,21 @@ kbd { font: 500 11px var(--text); background: var(--lift); border-radius: 5px; p
     <div class="plot" id="dots"></div>
   </section>
 
-  <section class="panel" id="agents" aria-label="Trained agents">
+  <section class="panel" id="map" aria-label="Map of every combination of prices">
+    <canvas id="space" role="img" aria-label="Every combination of prices, coloured by joint profit, and where the agents' strategies lead"></canvas>
     <div class="bar">
-      <h2>Agents trading</h2>
-      <span class="dim" id="unit"></span>
+      <h2>Every price combination</h2>
       <div class="group push" role="group" aria-label="Trained group" id="groups"></div>
       <div class="group" role="group" aria-label="Speed"><button data-speed="1000">1x</button><button data-speed="450" aria-pressed="true">2x</button><button data-speed="120">8x</button></div>
       <div class="group"><button id="play">Pause</button><button id="step">Step</button></div>
+      <button id="show" title="Full screen, with price cuts by itself">Show</button>
     </div>
+    <p id="said" aria-hidden="true"></p>
+    <div id="key" class="dim"><p id="key-text"></p><i></i><span><small>Competitive profit</small><small>Cartel profit</small></span></div>
+  </section>
+
+  <section class="panel" id="agents" aria-label="Trained agents">
+    <div class="bar"><h2>Simulated agents</h2><span class="dim"><span id="unit"></span>. Dotted lines: competitive and cartel</span></div>
     <div class="plot" id="live"></div>
   </section>
 
@@ -159,9 +198,11 @@ kbd { font: 500 11px var(--text); background: var(--lift); border-radius: 5px; p
   </section>
 </main>
 
+<div id="ticker"><p>Simulation. Agents, not the real companies.</p><div></div></div>
+
 <footer class="dim">
   <p id="source"></p>
-  <p>The agents are not the real companies. They only got averages of the real data, and learning is finished, so they follow fixed strategies. "Competitive" assumes the real averages are competitive. This page can't predict prices or show that real firms collude. Keys: <kbd>Space</kbd> pause, <kbd>S</kbd> step, <kbd>1</kbd> to <kbd>3</kbd> group.</p>
+  <p>The agents are not the real companies. They only got averages of the real data, and learning is finished, so they follow fixed strategies. "Competitive" assumes the real averages are competitive. This page can't predict prices or show that real firms collude. Keys: <kbd>Space</kbd> pause, <kbd>S</kbd> step, <kbd>1</kbd> to <kbd>3</kbd> group, <kbd>F</kbd> show.</p>
 </footer>
 
 <script>
@@ -195,6 +236,7 @@ function onStatus(status) {
   $("fuel-total").innerHTML = `Fuel <b>${many(fuel.trained)}</b> markets, <b>${many(fuel.agents)}</b> agents`;
   showAge();
   fillList();
+  fillTicker();
   if (!data && !wantedFile) openNewest();
 }
 
@@ -209,8 +251,9 @@ function showAge() {
 }
 
 function fillList() {
-  const markets = info.industries[industry].markets, before = seen;
-  seen = new Set(Object.values(info.industries).flatMap(x => x.markets.map(m => m.name)));
+  const { pinned = [], markets: newest } = info.industries[industry], before = seen;
+  const markets = [...pinned, ...newest.filter(m => !pinned.some(p => p.name === m.name))];
+  seen = new Set(Object.values(info.industries).flatMap(x => [...(x.pinned || []), ...x.markets].map(m => m.name)));
   const scroll = $("list").scrollTop;
   $("list").replaceChildren(...markets.map(m => {
     const item = document.createElement("li"), button = document.createElement("button");
@@ -224,6 +267,15 @@ function fillList() {
   }));
   $("list").scrollTop = scroll;
   press(document.querySelectorAll("[data-industry]"), b => b.dataset.industry === industry);
+}
+
+function fillTicker() {
+  const all = Object.values(info.industries).flatMap(x => x.markets.slice(0, 16));
+  const once = all.map(m => `<span>${esc(placeOf(m))}<b>${percent(m.gain)}</b></span>`).join("");
+  const text = `<span class="dim">Way from competitive to cartel profit, newest markets</span>${once}`;
+  if ($("ticker").lastElementChild.dataset.text === text) return; // don't restart the movement
+  $("ticker").lastElementChild.dataset.text = text;
+  $("ticker").lastElementChild.innerHTML = text + text;
 }
 
 function open(file) {
@@ -291,6 +343,7 @@ function start(index) {
   for (let i = 0; i < WINDOW; i++) advance();
   $("status").textContent = usual.length === 1 ? "These agents settled on constant prices." : `These agents settled on a pattern that repeats every ${usual.length} periods.`;
   drawDots(index);
+  buildMap();
   draw();
 }
 
@@ -298,6 +351,7 @@ function tick(force) {
   if (!data) return;
   const before = state, own = force && pair.moves[force.firm][before], same = force && force.choice === own;
   advance(same ? undefined : force);
+  hop = { from: before, at: performance.now() };
   if (same) {
     $("status").textContent = `Period ${period}: that is what ${data.firms[force.firm]}'s agent would have charged anyway, so nothing changed.`;
   } else if (force) {
@@ -396,7 +450,7 @@ function drawLive(glide) {
     const y = v => bottom - (v - low) / (high - low) * (bottom - top), last = y(value(state)), middle = right + 13 + (RIGHT - 13) / 2;
     still += `<text class="name" x="${LEFT}" y="${tall * k + 16}">${esc(name)}</text>`;
     for (const [word, v] of marks) still += `<line x1="${LEFT}" x2="${right}" y1="${y(v)}" y2="${y(v)}" stroke="#fff" opacity="0.28" stroke-dasharray="1 5" stroke-linecap="round"/>`;
-    still += `<text x="${right}" y="${tall * k + 16}" text-anchor="end">Dotted lines: ${marks.map(([word, v]) => `${word} ${print(v)}`).join(", ")}</text>`;
+    still += `<text x="${right}" y="${tall * k + 16}" text-anchor="end">${marks.map(([, v]) => print(v)).join(" to ")}</text>`;
     const line = smooth(history.map((h, i) => [x(i), y(value(h.state))]));
     moving += `<path d="${line}V${bottom + 4}H${x(0)}Z" fill="url(#fade-${k})"/><path d="${line}" fill="none" stroke="${stroke}" stroke-width="2.25" stroke-linecap="round" filter="url(#glow)"/>`;
     tags += `<g data-end="${last}"><circle cx="${right}" cy="${last}" r="9" fill="${stroke}" opacity="0.22"/><circle cx="${right}" cy="${last}" r="4" fill="${stroke}" stroke="#fff" stroke-width="1.5"/>`
@@ -404,10 +458,10 @@ function drawLive(glide) {
   };
   data.firms.forEach((name, firm) => {
     const menu = data.menus[firm];
-    strip(firm, `Agent for ${name}`, color(firm), menu[0], menu[menu.length - 1], [["competitive", data.nash[firm]], ["cartel", data.cartel[firm]]], s => priceOf(s, firm), show);
+    strip(firm, name, color(firm), menu[0], menu[menu.length - 1], [["competitive", data.nash[firm]], ["cartel", data.cartel[firm]]], s => priceOf(s, firm), show);
   });
   const profits = history.map(h => data.profit[h.state]);
-  strip(strips - 1, "Profit of all agents together", "var(--ink)", Math.min(0, ...profits) - 0.05, Math.max(1, ...profits) + 0.05, [["competitive", 0], ["cartel", 1]], s => data.profit[s], percent);
+  strip(strips - 1, "Joint profit", "var(--ink)", Math.min(0, ...profits) - 0.05, Math.max(1, ...profits) + 0.05, [["competitive", 0], ["cartel", 1]], s => data.profit[s], percent);
 
   let lines = null, at = 0;
   if (pointer !== null) {
@@ -441,12 +495,198 @@ function tip(box, x, lines) {
   element.style.left = `${x + 14 + element.offsetWidth > box.clientWidth ? x - 14 - element.offsetWidth : x + 14}px`;
 }
 
-function draw(glide) { drawLive(glide); drawLadders(); drawTape(); }
+function draw(glide) {
+  drawLive(glide); drawLadders(); drawTape();
+  $("said").textContent = $("status").textContent;
+  $("said").classList.toggle("hot", !!forced);
+  if (calm) paintMap(performance.now());
+}
+
+// ---- The map: one dot for every combination of prices (every state)
+// With 3 firms each firm's price is one side of a cube. With 2 firms the floor
+// is their prices and the height is their joint profit.
+const HEAT = [[61, 79, 184], [139, 91, 224], [240, 113, 155], [255, 233, 184]], SHADES = 24;
+const FIRM_RGB = ["#5aa6f5", "#ff8a4c", "#2fd0ae"]; // the firm colours, a little lighter for thin lines
+const view = { yaw: 0.65, pitch: 0.36, grabbed: null };
+let map = null, hop = null, sparks = [], lastFrame = 0;
+
+const heat = share => {
+  const at = Math.min(0.9999, Math.max(0, share)) * (HEAT.length - 1), i = Math.floor(at);
+  return HEAT[i].map((c, k) => Math.round(c + (HEAT[i + 1][k] - c) * (at - i)));
+};
+const glow = Array.from({ length: SHADES }, (_, i) => { // soft dots, drawn once and then copied
+  const dot = document.createElement("canvas"), pen = dot.getContext("2d"), rgb = heat(i / (SHADES - 1)).join(" ");
+  dot.width = dot.height = 32;
+  const light = pen.createRadialGradient(16, 16, 0, 16, 16, 16);
+  light.addColorStop(0, `rgb(${rgb} / 1)`); light.addColorStop(0.22, `rgb(${rgb} / 0.85)`); light.addColorStop(0.45, `rgb(${rgb} / 0.16)`); light.addColorStop(1, `rgb(${rgb} / 0)`);
+  pen.fillStyle = light; pen.fillRect(0, 0, 32, 32);
+  return dot;
+});
+
+function buildMap() {
+  const n = N(), firms = data.firms.length, total = n ** firms;
+  const low = Math.min(...data.profit), high = Math.max(...data.profit), side = i => i / (n - 1) * 2 - 1;
+  const height = gain => (gain - low) / (high - low) * 1.3 - 0.75;
+  map = { firms, spots: new Float32Array(total * 3), next: new Uint16Array(total), arrivals: new Uint16Array(total), shade: new Uint8Array(total), height };
+  for (let s = 0; s < total; s++) {
+    const spot = firms === 3 ? [side(choice(s, 0)), side(choice(s, 2)), side(choice(s, 1))] : [side(choice(s, 0)), height(data.profit[s]), side(choice(s, 1))];
+    map.spots.set(spot, s * 3);
+    map.next[s] = nextState(s);
+    map.arrivals[map.next[s]] += 1;
+    map.shade[s] = Math.round(Math.min(1, Math.max(0, data.profit[s])) * (SHADES - 1));
+  }
+  // The benchmarks usually lie between the prices on the menu.
+  const place = (prices, gain) => {
+    const at = prices.map((p, f) => (p - data.menus[f][0]) / (data.menus[f][n - 1] - data.menus[f][0]) * 2 - 1);
+    return firms === 3 ? [at[0], at[2], at[1]] : [at[0], height(gain), at[1]];
+  };
+  map.marks = [["Competitive", place(data.nash, 0)], ["Cartel", place(data.cartel, 1)]];
+  sparks = Array.from({ length: firms === 3 ? 130 : 70 }, () => newSpark(Math.random()));
+  hop = null;
+  $("key-text").textContent = `Each dot is one of the ${many(total)} possible combinations of prices. Each coloured edge is one firm's price, rising from the corner. Sparks start anywhere and follow what the agents learned to do next.`
+    + (firms === 2 ? " Height is joint profit." : "");
+}
+function newSpark(age = 0) {
+  const from = Math.floor(Math.random() * map.next.length);
+  return { from, to: map.next[from], age, hops: 0, pace: 0.8 + Math.random() * 0.5 };
+}
+
+function paintMap(now) {
+  const canvas = $("space"), pen = canvas.getContext("2d"), width = canvas.clientWidth, height = canvas.clientHeight, sharp = Math.min(2, devicePixelRatio || 1);
+  if (!map || width < 50 || height < 50) return;
+  if (canvas.width !== Math.round(width * sharp) || canvas.height !== Math.round(height * sharp)) { canvas.width = Math.round(width * sharp); canvas.height = Math.round(height * sharp); }
+  const passed = Math.min(0.1, (now - lastFrame) / 1000), showing = document.body.classList.contains("show");
+  lastFrame = now;
+  if (!calm && !view.grabbed) view.yaw += passed * 0.09;
+  pen.setTransform(sharp, 0, 0, sharp, 0, 0);
+  pen.clearRect(0, 0, width, height);
+
+  const cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), pitch = view.pitch + (map.firms === 3 ? 0 : 0.16), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const wide = width > 700, size = Math.min(height * (map.firms === 3 ? 0.76 : 0.92), width * 0.62);
+  const midX = width * (!wide ? 0.5 : showing ? 0.47 : 0.58), midY = height * (map.firms === 3 ? (showing ? 0.5 : 0.54) : 0.46);
+  const project = (x, y, z) => {
+    const across = x * cy - z * sy, away = x * sy + z * cy, up = y * cp - away * sp, deep = y * sp + away * cp;
+    const near = 1 / (4.6 - deep);
+    return [midX + across * near * size * 1.28, midY - up * near * size * 1.28, near * 4.6];
+  };
+  const spot = s => project(map.spots[s * 3], map.spots[s * 3 + 1], map.spots[s * 3 + 2]);
+  const between = (a, b, share) => project(...[0, 1, 2].map(k => map.spots[a * 3 + k] + (map.spots[b * 3 + k] - map.spots[a * 3 + k]) * share));
+  const line = (points, stroke, thick, alpha = 1) => {
+    pen.globalAlpha = alpha; pen.strokeStyle = stroke; pen.lineWidth = thick;
+    pen.beginPath(); points.forEach(([x, y], i) => i ? pen.lineTo(x, y) : pen.moveTo(x, y)); pen.stroke();
+  };
+  const label = (text, x, y, fill, align = "center") => {
+    pen.globalAlpha = 1; pen.font = `600 ${showing ? 14 : 12}px ${getComputedStyle(document.body).fontFamily}`; pen.textAlign = align;
+    pen.lineWidth = 4; pen.strokeStyle = "#070a14"; pen.lineJoin = "round"; pen.strokeText(text, x, y); pen.fillStyle = fill; pen.fillText(text, x, y);
+  };
+
+  // Frame, with one side in each firm's colour
+  const e = 1.09, floor = map.firms === 3 ? -e : -0.95;
+  if (map.firms === 3) {
+    for (const a of [-e, e]) for (const b of [-e, e]) {
+      line([project(-e, a, b), project(e, a, b)], "#8fa3d8", 1, 0.17);
+      line([project(a, -e, b), project(a, e, b)], "#8fa3d8", 1, 0.17);
+      line([project(a, b, -e), project(a, b, e)], "#8fa3d8", 1, 0.17);
+    }
+  } else {
+    const n = N();
+    line([[-e, -e], [e, -e], [e, e], [-e, e], [-e, -e]].map(([x, z]) => project(x, floor, z)), "#8fa3d8", 1, 0.25);
+    for (let i = 0; i < n; i++) {
+      line(Array.from({ length: n }, (_, j) => spot(i * n + j)), "#7d8fd0", 1, 0.32);
+      line(Array.from({ length: n }, (_, j) => spot(j * n + i)), "#7d8fd0", 1, 0.32);
+    }
+  }
+  const sides = map.firms === 3 ? [[e, -e, -e], [-e, -e, e], [-e, e, -e]] : [[e, floor, -e], [-e, floor, e]]; // firm 1, 2 and 3
+  const corner = project(-e, floor, -e);
+  sides.forEach((end, firm) => {
+    const [x, y] = project(...end);
+    line([corner, [x, y]], FIRM_RGB[firm], 2, 0.95);
+    label(data.firms[firm], Math.min(width - 90, Math.max(90, x + (x - corner[0]) * 0.07)), Math.min(height - 8, Math.max(showing ? 20 : 66, y + (y - corner[1]) * 0.07 + 4)), FIRM_RGB[firm]);
+  });
+
+  // Dots. Bigger ones are reached from more combinations.
+  if (map.firms === 3) pen.globalCompositeOperation = "lighter"; // on a surface, overlapping dots would turn white
+  const base = (map.firms === 3 ? 0.0062 : 0.0105) * size;
+  for (let s = 0; s < map.next.length; s++) {
+    const [x, y, near] = spot(s), reached = map.arrivals[s], r = base * near * (1 + Math.log2(1 + reached) * 0.3);
+    pen.globalAlpha = Math.min(1, (reached ? 0.7 : map.firms === 3 ? 0.42 : 0.6) * near ** 1.6);
+    pen.drawImage(glow[map.shade[s]], x - r * 1.6, y - r * 1.6, r * 3.2, r * 3.2);
+  }
+
+  // Sparks: from a random combination along the agents' own strategies
+  if (!calm) sparks.forEach((spark, i) => {
+    spark.age += passed * spark.pace;
+    if (spark.age >= 1) {
+      spark.age = 0; spark.hops += 1; spark.from = spark.to; spark.to = map.next[spark.from];
+      if (spark.hops > 7 || spark.from === spark.to) spark = sparks[i] = newSpark();
+    }
+    const ease = a => a * a * (3 - 2 * a), head = between(spark.from, spark.to, ease(spark.age)), tail = between(spark.from, spark.to, ease(Math.max(0, spark.age - 0.16)));
+    const rgb = heat(data.profit[spark.to]).join(" ");
+    line([tail, head], `rgb(${rgb})`, 1.5 * head[2], 0.6 * Math.sin(Math.PI * Math.min(1, spark.age * 0.9 + 0.1)));
+  });
+  pen.globalCompositeOperation = "source-over";
+
+  for (const [text, at] of map.marks) {
+    const [x, y] = project(...at);
+    pen.globalAlpha = 1; pen.strokeStyle = "#fff"; pen.lineWidth = 1.5;
+    pen.beginPath(); pen.moveTo(x - 6, y); pen.lineTo(x + 6, y); pen.moveTo(x, y - 6); pen.lineTo(x, y + 6); pen.stroke();
+    label(text, x, y - 11, "#f3f6fb");
+  }
+
+  // Where the agents are now, and how they got there since the forced price
+  const path = history.slice(forced ? -Math.min(history.length, period - forced.at + 2) : -usual.length - 1).map(h => h.state);
+  if (path.length > 1) line(path.map(spot), forced ? "#ffb84d" : "#fff", forced ? 2.5 : 1.5, forced ? 0.9 : 0.55);
+  const moved = hop && !calm ? Math.min(1, Math.max(0, now - hop.at) / Math.min(420, speed * 0.8)) : 1;
+  const [x, y] = hop ? between(hop.from, state, moved * moved * (3 - 2 * moved)) : spot(state);
+  const pulse = forced && !calm ? 0.5 + 0.5 * Math.sin(now / 140) : 0;
+  pen.globalAlpha = 0.25 + pulse * 0.2; pen.fillStyle = forced ? "#ffb84d" : "#fff";
+  pen.beginPath(); pen.arc(x, y, 15 + pulse * 7, 0, 7); pen.fill();
+  pen.globalAlpha = 1; pen.beginPath(); pen.arc(x, y, 5.5, 0, 7); pen.fill();
+  label("Agents now", x + 14, y + 20, forced ? "#ffb84d" : "#fff", "left");
+}
+
+$("space").onpointerdown = event => { view.grabbed = [event.clientX, event.clientY]; $("space").setPointerCapture(event.pointerId); };
+$("space").onpointermove = event => {
+  if (!view.grabbed) return;
+  view.yaw += (event.clientX - view.grabbed[0]) * 0.008;
+  view.pitch = Math.min(1.2, Math.max(-0.2, view.pitch + (event.clientY - view.grabbed[1]) * 0.006));
+  view.grabbed = [event.clientX, event.clientY];
+  if (calm) paintMap(performance.now());
+};
+$("space").onpointerup = $("space").onpointercancel = () => { view.grabbed = null; };
+if (!calm) requestAnimationFrame(function frame(now) { paintMap(now); requestAnimationFrame(frame); });
+
+// ---- Show mode: every so often one agent is forced to cut, then another market opens
+let quiet = 0, cuts = 0;
+function setShow(on) {
+  document.body.classList.toggle("show", on);
+  quiet = cuts = 0;
+  if (on) { setFollow(false); speed = 800; run(true); document.documentElement.requestFullscreen?.().catch(() => {}); }
+  else { speed = 450; run(true); if (document.fullscreenElement) document.exitFullscreen(); }
+  press(document.querySelectorAll("[data-speed]"), b => Number(b.dataset.speed) === speed);
+  $("show").textContent = on ? "Exit show" : "Show";
+  if (data) { drawLive(); drawReal(); }
+}
+function direct() { // called once per period in show mode
+  quiet = forced ? 0 : quiet + 1;
+  if (quiet < 7) return tick();
+  quiet = 0;
+  if (cuts === 2) {
+    const all = Object.values(info.industries).flatMap(x => [...(x.pinned || []), ...x.markets]);
+    cuts = 0;
+    open(all[Math.floor(Math.random() * all.length)].file);
+    return tick();
+  }
+  cuts += 1;
+  const firm = Math.floor(Math.random() * data.firms.length), own = pair.moves[firm][state];
+  tick(own > 0 ? { firm, choice: Math.max(0, own - 6) } : undefined);
+}
+document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement && document.body.classList.contains("show")) setShow(false); });
 
 // ---- All trained groups of this market, as dots from competitive (0) to cartel (1)
 function drawDots(chosen) {
   const width = $("dots").clientWidth, x = g => 8 + Math.min(1, Math.max(0, g)) * (width - 16), piles = {};
-  $("dots-title").innerHTML = `All ${data.gains.length} groups here, average <b>${percent(data.gains.reduce((a, b) => a + b) / data.gains.length)}</b>`;
+  $("dots-title").innerHTML = `All ${data.gains.length} groups, average <b>${percent(data.gains.reduce((a, b) => a + b) / data.gains.length)}</b>`;
   const dots = data.gains.map((g, i) => {
     const pile = Math.round(x(g) / 8);
     piles[pile] = (piles[pile] || 0) + 1;
@@ -466,8 +706,9 @@ function drawReal() {
 function drawFinance() {
   $("quotes").innerHTML = "";
   const reports = data.real.reports;
-  $("real-body").innerHTML = `<div class="split">${reports.map((r, i) => `<i style="flex:${r.share};background:${color(i)}"></i>`).join("")}</div><div class="firms">`
-    + reports.map((r, i) => `<div><span class="dim"><i class="dot" style="background:${color(i)}"></i>${esc(data.firms[i])}</span><strong>${percent(r.share)}</strong><dl><dt>Shares filled</dt><dd>${many(r.shares)}</dd><dt>Spread charged</dt><dd>${r.spread.toFixed(2)}</dd><dt>Left after a minute</dt><dd>${r.margin.toFixed(2)}</dd></dl></div>`).join("") + "</div>";
+  $("real-body").innerHTML = `<div class="split">${reports.map((r, i) => `<i style="flex:${r.share};background:${color(i)}"></i>`).join("")}</div>`
+    + `<table><thead><tr><th>Firm</th><th>Share</th><th>Shares filled</th><th>Spread charged</th><th>Left after a minute</th></tr></thead><tbody>`
+    + reports.map((r, i) => `<tr><td><i class="dot" style="background:${color(i)}"></i>${esc(data.firms[i])}</td><td><b>${percent(r.share)}</b></td><td>${many(r.shares)}</td><td>${r.spread.toFixed(2)}</td><td>${r.margin.toFixed(2)}</td></tr>`).join("") + "</tbody></table>";
 }
 
 function drawFuel() {
@@ -498,7 +739,7 @@ function drawFuel() {
 // ---- Controls
 function run(on) {
   clearInterval(timer);
-  timer = on ? setInterval(() => tick(), speed) : null;
+  timer = on ? setInterval(() => data && document.body.classList.contains("show") ? direct() : tick(), speed) : null;
   $("play").textContent = on ? "Pause" : "Play";
 }
 function setFollow(on) { follow = on; $("follow").setAttribute("aria-pressed", on); }
@@ -507,12 +748,14 @@ document.querySelectorAll("[data-industry]").forEach(b => { b.onclick = () => { 
 document.querySelectorAll("[data-speed]").forEach(b => { b.onclick = () => { speed = Number(b.dataset.speed); press(document.querySelectorAll("[data-speed]"), o => o === b); if (timer) run(true); }; });
 $("follow").onclick = () => { setFollow(!follow); if (follow) openNewest(); };
 $("play").onclick = () => run(!timer);
+$("show").onclick = () => setShow(!document.body.classList.contains("show"));
 $("step").onclick = () => { stay(); run(false); tick(); };
 document.addEventListener("keydown", event => {
   if (!data || event.metaKey || event.ctrlKey || event.altKey) return;
   const group = $("groups").children[Number(event.key) - 1];
   if (event.key === " " && event.target.tagName !== "BUTTON") { event.preventDefault(); $("play").click(); }
   else if (event.key.toLowerCase() === "s") $("step").click();
+  else if (event.key.toLowerCase() === "f" || (event.key === "Escape" && document.body.classList.contains("show"))) $("show").click();
   else if (group) group.click();
 });
 $("live").onpointermove = e => { pointer = e.clientX; if (data) drawLive(); };
@@ -524,6 +767,7 @@ new ResizeObserver(() => { if (data) { drawLive(); drawReal(); } }).observe($("l
 loadScript("status.js");
 setInterval(() => { loadScript("status.js"); showAge(); }, 10000);
 setInterval(() => { if (follow) openNewest(); }, 30000);
+if (location.hash === "#show") setShow(true);
 run(!matchMedia("(prefers-reduced-motion: reduce)").matches);
 </script>
 </body>

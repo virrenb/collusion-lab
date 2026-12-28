@@ -67,17 +67,31 @@ def train_one(job):
     return best, session.state, session.periods, session.converged
 
 
+def tables_of(setting):
+    """Return tables() for any kind of market.
+
+    A DealerSetting brings its own. Setting doesn't, because a change to it would
+    mark every agent trained so far as out of date.
+    """
+    return setting.tables() if hasattr(setting, "tables") else tables(setting)
+
+
+def train_any(setting, number):
+    """Train one session in any kind of market."""
+    return setting.train(number) if hasattr(setting, "train") else train_one((setting, number))
+
+
 def check_setting(setting):
     """Return a list of reasons not to train in this market. Empty means go."""
     try:
-        firms, profits, prices, n_prices = tables(setting)
+        firms, profits, prices, n_prices = tables_of(setting)
         profit_gain(firms, prices)  # raises if Nash and cartel profits coincide
     except ValueError as error:
         return [str(error)]
     problems = []
     if not np.all(np.isfinite(profits)):
         problems.append("some profits are not ordinary numbers")
-    if not np.all(prices > firms.costs):
+    if not np.all(prices > getattr(firms, "costs", 0)):  # dealers have no fixed cost
         problems.append("the menu has prices at or below cost")
     if not np.all(firms.nash_prices() < firms.monopoly_prices()):
         problems.append("a firm's cartel price is not above its competitive price")
@@ -94,7 +108,7 @@ def check_trained(setting, trained):
 
     The last check trains 3 random sessions again. They must repeat exactly.
     """
-    _, profits, _, n_prices = tables(setting)
+    _, profits, _, n_prices = tables_of(setting)
     n_states, n_firms = profits.shape
     sessions = len(trained.best)
     if trained.best.shape != (sessions, n_firms, n_states):
@@ -113,7 +127,7 @@ def check_trained(setting, trained):
     if len({strategies.tobytes() for strategies in trained.best}) < sessions:
         problems.append("some sessions are identical")
     for number in np.random.default_rng().choice(sessions, min(3, sessions), replace=False):
-        again = train_one((setting, int(number)))
+        again = train_any(setting, int(number))
         if not all(np.array_equal(new, old[number]) for new, old in zip(again, trained)):
             problems.append(f"training session {number} again gave another result")
     return problems

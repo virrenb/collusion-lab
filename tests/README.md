@@ -18,6 +18,10 @@ These files check that the code gives the right answers. Run them all with `pyte
 | `test_live_view.py` | The web page replays the same strategies that were trained. |
 | `test_fuel.py` | Price cycles on made-up prices with a known answer, markets that have the real prices as competitive prices, and downloads that fail or stop halfway. |
 | `test_dealers.py` | Reading the trading firms' reports, and markets that have the real market shares. |
+| `test_spreads.py` | A dealer's profit per order, against orders counted by hand. |
+| `test_dealer_market.py` | The dealers' competitive and cartel half-spreads against a separate solution, and that markets without one clear competitive outcome are refused. |
+| `test_dealer_sessions.py` | Each loss level is reached, and without informed traders the dealers' market is the ordinary one without costs. |
+| `test_train_dealers.py` | Dealer agents are saved exactly as trained, finished markets are skipped, and unusable ones are kept with the reason. |
 | `test_database.py` | Loading a file twice adds nothing, and saved agents come back identical. |
 | `test_train_on_real_markets.py` | Which firms make up a market, that finished markets are skipped, and that training stops on time. |
 | `test_market_view.py` | The page for real markets shows the right prices and the trained strategies. |
